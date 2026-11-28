@@ -376,7 +376,7 @@ h2 {
   align-items: center;
   justify-content: center;
   text-align: center;
-  font-family: var(--font-main);
+  font-family: var(--font-accent);
   font-weight: 700;
   font-size: clamp(.95rem, 1.9vw, 1.25rem);
   line-height: 1.22;
