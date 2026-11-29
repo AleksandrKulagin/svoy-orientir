@@ -5,6 +5,7 @@ import { COLORS, TARIFFS, priceText } from './content.js'
 import EnrollDialog from './EnrollDialog.jsx'
 import cursor from './assets/cursor.webp'
 import logo from './assets/logo.webp'
+import logoScroll from './assets/logo-scroll.webp'
 import poster from './assets/poster.webp'
 import posterWide from './assets/poster-wide.webp'
 import promo1 from './assets/promo-1.webp'
@@ -69,10 +70,12 @@ export default function App() {
   const [activeId, setActiveId] = useState(null) // раздел, который сейчас на экране
   const trackRef = useRef(null)
   const [slide, setSlide] = useState(0)
-  // слайдер тарифов (на телефоне): какая карточка сейчас ближе к левому краю
+  // слайдер тарифов (на телефоне): карточка встаёт по центру экрана — это положение прокрутки, при котором она по центру
   const slideLeft = (i) => {
     const el = trackRef.current
-    return el.children[i].offsetLeft - parseFloat(getComputedStyle(el).paddingLeft)
+    const card = el.children[i]
+    const left = card.offsetLeft - (el.clientWidth - card.offsetWidth) / 2
+    return Math.max(0, Math.min(left, el.scrollWidth - el.clientWidth))
   }
   const onTrackScroll = () => {
     const el = trackRef.current
@@ -134,7 +137,8 @@ export default function App() {
       <header className={scrolled ? 'scrolled' : ''} style={activeId ? { '--accent': NAV.find(([id]) => id === activeId)[2] } : undefined}>
         <div className="hbar">
         <a className="logo-link" href={HOME} onClick={goHome} aria-label="Сезонный трек для родителей детей с ТМНР «Свой ориентир» — на главную">
-            <img className="logo" src={logo} alt="" />
+            <img className="logo logo-full" src={logo} alt="" />
+            <img className="logo logo-scroll" src={logoScroll} alt="" />
           </a>
         <nav>{NAV.map(([id, t]) => <a key={id} href={`#${id}`} aria-current={activeId === id ? 'true' : undefined}>{t}</a>)}</nav>
         <a className="cta" href="#tariffs-card">Записаться</a>
