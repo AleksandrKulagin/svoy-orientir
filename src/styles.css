@@ -514,7 +514,6 @@ h2 {
   position: relative;
   display: flex;
   flex-direction: column;
-  filter: none;
   filter: drop-shadow(0 16px 18px color-mix(in srgb, var(--tc) 38%, transparent));
   transition: transform .15s, filter .2s;
 }
@@ -2608,10 +2607,6 @@ img {
   .cta,
   .promo-text,
   .handy-note,
-  .ti-text,
-  .t-name,
-  .t-intro,
-  .t-list,
   .t-price strong,
   .t-btn {
     font-size-adjust: .47;
@@ -2672,15 +2667,8 @@ img {
     grid-column: span 8;
   }
 
-  .intro,
-  .ti-text,
-  .t-intro,
-  .t-list {
+  .intro {
     hyphens: manual;
-  }
-
-  .intro,
-  .ti-text {
     font-size: 1rem;
   }
 
@@ -2718,7 +2706,6 @@ img {
   .promo-text {
     color: #000;
     line-height: 1.2;
-    text-align: left;
     max-width: 508px;
     text-align: justify;
   }
@@ -2777,25 +2764,6 @@ img {
 
   .folder.kid {
     margin-top: -13px;
-  }
-
-  .folder {
-    container-type: inline-size;
-  }
-
-  .label {
-    font-size: 9.9cqw;
-    line-height: 1.2;
-    font-weight: 700;
-  }
-
-  .cactus .label {
-    font-size: 9.9cqw;
-    inset: 16% 26% 4%;
-  }
-
-  .folder.kid .label {
-    font-size: 9.2cqw;
   }
 
   .handy-note {
@@ -2859,9 +2827,6 @@ img {
 
   .tgrid {
     gap: 24px;
-  }
-
-  .tgrid {
     container-type: inline-size;
   }
 
@@ -2878,15 +2843,8 @@ img {
     padding: 22px 22px 20px;
   }
 
-  .t-intro {
-    font-size: 1rem;
-    line-height: 1.25;
-  }
-
   .t-list {
     gap: 0;
-    font-size: 1rem;
-    line-height: 1.25;
   }
 
   .t-list li {
@@ -2917,26 +2875,6 @@ img {
   }
 }
 
-@media (max-width: 760px) {
-  .tariff.supervision .t-name {
-    inset: auto 8% 14px calc(4% + clamp(42px, 13.4%, 51px) + 6px);
-  }
-
-  h2 {
-    margin-left: 20px;
-  }
-
-  .handy-title {
-    max-width: 40%;
-  }
-}
-
-@media (max-width: 360px) {
-  .tariff.supervision .t-name {
-    font-size: 1.2rem;
-  }
-}
-
 /* Без подсветки при касании на телефоне: серая/синяя вспышка на кнопках, ссылках и папках,
    а у кнопок — ещё и выделение текста / меню при долгом нажатии */
 * {
@@ -2950,8 +2888,26 @@ button * {
   user-select: none;
 }
 
-/* Телефон: компактнее по вертикали (горизонтальные поля не трогаем) */
+/* Телефон */
 @media (max-width: 760px) {
+
+  /* третий тариф: название в три строки правее значка */
+  .tariff.supervision .t-name {
+    inset: auto 8% 14px calc(4% + clamp(42px, 13.4%, 51px) + 6px);
+  }
+
+  /* «Подручный»: картинка не шире 40% (зазор .handy-left — из базового правила) */
+  .handy-title {
+    max-width: 40%;
+  }
+
+  /* компактнее по вертикали (горизонтальные поля не трогаем) */
+  h2 {
+    margin-top: 26px;
+    margin-bottom: 4px;
+    margin-left: 20px;
+  }
+
   .hero {
     gap: 12px;
   }
@@ -2965,11 +2921,6 @@ button * {
     gap: 12px;
   }
 
-  h2 {
-    margin-top: 26px;
-    margin-bottom: 4px;
-  }
-
   .fgrid {
     margin-top: 14px;
     row-gap: 12px;
@@ -2978,10 +2929,6 @@ button * {
   .handy-row {
     margin-top: 26px;
     row-gap: 12px;
-  }
-
-  .handy-left {
-    gap: 10px;
   }
 
   .handy-note {
@@ -3019,5 +2966,11 @@ button * {
   .t-list {
     gap: 5px;
     line-height: 1.4;
+  }
+}
+
+@media (max-width: 360px) {
+  .tariff.supervision .t-name {
+    font-size: 1.2rem;
   }
 }
