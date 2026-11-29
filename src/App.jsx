@@ -113,7 +113,9 @@ export default function App() {
     let raf = 0
     const update = () => {
       raf = 0
-      setScrolled(window.scrollY > 24)
+      // гистерезис порога: включаем «scrolled» после 32px прокрутки, выключаем раньше 12px —
+      // у самой границы класс не переключается туда-сюда и переход логотипов не дёргается
+      setScrolled((s) => (s ? window.scrollY > 12 : window.scrollY > 32))
       setShowTop(window.scrollY > 700)
       const line = window.innerHeight * 0.4 // «линия чтения»: последний раздел, верх которого выше неё
       let cur = null

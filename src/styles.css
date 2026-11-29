@@ -65,7 +65,8 @@ header {
   gap: 16px;
   flex-wrap: wrap;
   padding: 34px 0 38px;
-  transition: padding .12s ease-out;
+  /* быстрый морфинг шапки: та же кривая и длительность, что у логотипов — всё сжимается одним коротким движением */
+  transition: padding .22s cubic-bezier(.4, 0, .2, 1);
 }
 
 header::before {
@@ -75,7 +76,7 @@ header::before {
   z-index: -1;
   pointer-events: none;
   opacity: 0;
-  transition: opacity .12s ease-out;
+  transition: opacity .22s cubic-bezier(.4, 0, .2, 1);
   background: rgba(245, 241, 234, .86);
   -webkit-backdrop-filter: blur(18px);
   backdrop-filter: blur(18px);
@@ -116,32 +117,44 @@ header.scrolled .hbar {
   height: 72px;
   display: block;
   transform-origin: left center;
-  transition: height .12s ease-out, opacity .35s ease, transform .35s ease;
+  /* быстрый и незаметный переход: меняются только высота и прозрачность, без лишних движений */
+  transition: height .22s cubic-bezier(.4, 0, .2, 1), opacity .18s cubic-bezier(.4, 0, .2, 1);
+}
+
+/* обратный переход (прокрутка вверх): полный логотип проявляется с крошечной задержкой,
+   пока компактный гаснет, — логотипы не двоятся */
+.logo-full {
+  transition: height .22s cubic-bezier(.4, 0, .2, 1), opacity .18s cubic-bezier(.4, 0, .2, 1) .04s;
 }
 
 header.scrolled .logo {
   height: 48px;
 }
 
-/* при скролле основной логотип плавно переходит в компактный (мама с малышом + «Свой ориентир»):
-   оба лежат в одном месте и перетекают друг в друга по прозрачности — в обе стороны */
+/* при скролле основной логотип быстро и незаметно сменяется компактным
+   (мама с малышом + «Свой ориентир»): оба лежат в одном месте, меняется только прозрачность */
 .logo-scroll {
   position: absolute;
   left: 0;
   top: 50%;
   opacity: 0;
-  transform: translateY(-50%) scale(.92);
+  transform: translateY(-50%);
   pointer-events: none;
+  /* уходя (прокрутка вверх), компактный логотип гаснет мгновенно и без задержки */
+  transition: height .22s cubic-bezier(.4, 0, .2, 1), opacity .15s cubic-bezier(.4, 0, .2, 1);
 }
 
+/* прямой переход (прокрутка вниз): полный логотип гаснет мгновенно, компактный
+   проявляется следом с крошечной задержкой — без «двоения» и пауз */
 header.scrolled .logo-full {
   opacity: 0;
-  transform: scale(.92);
+  transition: height .22s cubic-bezier(.4, 0, .2, 1), opacity .15s cubic-bezier(.4, 0, .2, 1);
 }
 
 header.scrolled .logo-scroll {
   opacity: 1;
   transform: translateY(-50%);
+  transition: height .22s cubic-bezier(.4, 0, .2, 1), opacity .18s cubic-bezier(.4, 0, .2, 1) .04s;
   /* компактный логотип шире основного и вылезает за пределы ссылки:
      пока он виден, делаем его кликабельным целиком — клик по любой части
      логотипа возвращает наверх страницы, а не только по левой половине */
@@ -1668,6 +1681,9 @@ h2 {
   .hbar,
   header::before,
   .logo,
+  .logo-full,
+  .logo-scroll,
+  header.scrolled .logo,
   .promo-media img,
   .switch,
   .switch-knob,
