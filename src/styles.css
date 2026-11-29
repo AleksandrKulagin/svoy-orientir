@@ -142,6 +142,10 @@ header.scrolled .logo-full {
 header.scrolled .logo-scroll {
   opacity: 1;
   transform: translateY(-50%);
+  /* компактный логотип шире основного и вылезает за пределы ссылки:
+     пока он виден, делаем его кликабельным целиком — клик по любой части
+     логотипа возвращает наверх страницы, а не только по левой половине */
+  pointer-events: auto;
 }
 
 @media (prefers-reduced-motion: reduce) {
