@@ -1991,6 +1991,7 @@ img {
   .tariff {
     flex: 0 0 86%;
     scroll-snap-align: start;
+    scroll-snap-stop: always;
     filter: none;
   }
 
@@ -2928,12 +2929,96 @@ img {
 
   .handy-title {
     max-width: 40%;
-    max-height: 40%;
   }
 }
 
 @media (max-width: 360px) {
   .tariff.supervision .t-name {
     font-size: 1.2rem;
+  }
+}
+
+/* Без подсветки при касании на телефоне: серая/синяя вспышка на кнопках, ссылках и папках,
+   а у кнопок — ещё и выделение текста / меню при долгом нажатии */
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button,
+button * {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Телефон: компактнее по вертикали (горизонтальные поля не трогаем) */
+@media (max-width: 760px) {
+  .hero {
+    gap: 12px;
+  }
+
+  .intro {
+    padding-block: 16px;
+  }
+
+  .promo {
+    margin-top: 12px;
+    gap: 12px;
+  }
+
+  h2 {
+    margin-top: 26px;
+    margin-bottom: 4px;
+  }
+
+  .fgrid {
+    margin-top: 14px;
+    row-gap: 12px;
+  }
+
+  .handy-row {
+    margin-top: 26px;
+    row-gap: 12px;
+  }
+
+  .handy-left {
+    gap: 10px;
+  }
+
+  .handy-note {
+    padding-block: 14px;
+  }
+
+  .letters {
+    margin-top: 14px;
+    row-gap: 6px;
+  }
+
+  .tariffs-intro {
+    margin-top: 12px;
+    margin-bottom: 8px;
+    gap: 12px;
+  }
+
+  .ti-text {
+    padding-block: 16px;
+  }
+
+  .tgrid {
+    padding-bottom: 32px;
+  }
+
+  .tdots {
+    margin-top: -22px;
+  }
+
+  .t-body {
+    gap: 10px;
+    padding-block: 18px;
+  }
+
+  .t-list {
+    gap: 5px;
+    line-height: 1.4;
   }
 }
