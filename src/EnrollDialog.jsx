@@ -3,8 +3,11 @@ import FolderWindow from './FolderWindow.jsx'
 import { TARIFFS, priceText } from './content.js'
 import { sendEnrollment } from './api.js'
 
+// Окно записи: тариф можно выбрать прямо здесь (переключатель-«радио»),
+// а если открыли кнопкой у конкретной карточки — он уже выбран.
 export default function EnrollDialog({ tariff, onClose }) {
-  const t = TARIFFS[tariff]
+  const [tariffKey, setTariffKey] = useState(TARIFFS[tariff] ? tariff : Object.keys(TARIFFS)[0])
+  const t = TARIFFS[tariffKey]
   const [status, setStatus] = useState('idle') // idle | sending | done | error
   const [name, setName] = useState('')
 
@@ -31,7 +34,17 @@ export default function EnrollDialog({ tariff, onClose }) {
         </div>
       ) : (
         <form className="form" onSubmit={submit}>
-          <p className="tariff-line">Тариф «{t.title}» · {priceText(t.price)}</p>
+          <fieldset className="tariff-picker">
+            <legend>Выберите тариф</legend>
+            {Object.entries(TARIFFS).map(([key, tr]) => (
+              <label key={key} className={`tp-item${key === tariffKey ? ' picked' : ''}`} style={{ '--tc': tr.color }}>
+                <input type="radio" name="tariff" value={key} checked={key === tariffKey} onChange={() => setTariffKey(key)} />
+                <span className="tp-check" aria-hidden="true" />
+                <span className="tp-name">{tr.title}</span>
+                <span className="tp-price">{priceText(tr.price)}</span>
+              </label>
+            ))}
+          </fieldset>
           <label>Ваше имя<input name="name" required autoComplete="name" /></label>
           <label>Телефон или e-mail<input name="contact" required autoComplete="email" /></label>
           <label>Комментарий (необязательно)<textarea name="comment" rows="4" /></label>

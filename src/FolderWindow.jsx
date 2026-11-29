@@ -31,7 +31,8 @@ export default function FolderWindow({ title, color, onClose, panelClass = '', v
     }
     document.addEventListener('keydown', onKey)
     document.body.style.overflow = 'hidden'
-    box.querySelector('input:not([type=range]), textarea, .close')?.focus({ preventScroll: true })
+    // фокус в первое «текстовое» поле; радио и чекбоксы не трогаем — при открытии на них не нужен ring
+    box.querySelector('input:not([type=range]):not([type=radio]):not([type=checkbox]), textarea, .close')?.focus({ preventScroll: true })
     return () => {
       document.removeEventListener('keydown', onKey)
       document.body.style.overflow = ''
