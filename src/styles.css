@@ -889,7 +889,7 @@ h2 {
   min-width: 0;
   min-height: 0;
   overflow: auto;
-  padding: 30px 34px;
+  padding: 50px 30px 20px;
   background: #fff;
   border-radius: var(--r-in);
   color: var(--ink);
@@ -1081,7 +1081,7 @@ h2 {
 }
 
 .tariff-picker legend {
-  padding: 0;
+  padding-bottom: 6px;
   font-weight: 600;
   font-size: .9rem;
 }
@@ -1603,7 +1603,7 @@ h2 {
   }
 
   .opanel {
-    padding: 20px 16px;
+    padding: 30px 16px 20px;
   }
 
   .opanel.letter {
