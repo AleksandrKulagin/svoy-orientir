@@ -861,7 +861,6 @@ h2 {
   color: #fff;
   font: 700 clamp(1.05rem, 2.6vw, 1.5rem)/1.15 var(--font-main);
   overflow-wrap: break-word;
-  hyphens: auto;
 }
 
 .otab-slope {
@@ -1086,13 +1085,13 @@ h2 {
   font-size: .9rem;
 }
 
-/* .form .tp-item — важнее общего правила .form label (label внутри формы становится grid-колонкой) */
+/* .form .tp-item — важнее общего правила .form label (label внутри формы становится grid-колонкой).
+   Без flex-wrap: кружок и цена всегда в одной строке слева/справа, а переносится только сам текст названия */
 .form .tp-item {
   position: relative;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 2px 10px;
+  gap: 10px;
   padding: 12px 14px;
   border: 2px solid #cfd8d4;
   border-radius: 12px;
@@ -1118,7 +1117,7 @@ h2 {
 
 .tp-name {
   flex: 1 1 auto;
-  min-width: 120px;
+  min-width: 0;
   font: 700 .95rem/1.3 var(--font-accent);
   overflow-wrap: break-word;
 }
