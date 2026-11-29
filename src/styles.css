@@ -101,6 +101,7 @@ header.scrolled .hbar {
 }
 
 .logo-link {
+  position: relative;
   display: block;
   line-height: 0;
   border-radius: 12px;
@@ -114,42 +115,38 @@ header.scrolled .hbar {
 .logo {
   height: 72px;
   display: block;
-  transition: height .12s ease-out;
+  transform-origin: left center;
+  transition: height .12s ease-out, opacity .35s ease, transform .35s ease;
 }
 
 header.scrolled .logo {
   height: 48px;
 }
 
-/* при скролле основной логотип заменяется компактным (мама с малышом + «Свой ориентир») */
+/* при скролле основной логотип плавно переходит в компактный (мама с малышом + «Свой ориентир»):
+   оба лежат в одном месте и перетекают друг в друга по прозрачности — в обе стороны */
 .logo-scroll {
-  display: none;
+  position: absolute;
+  left: 0;
+  top: 50%;
+  opacity: 0;
+  transform: translateY(-50%) scale(.92);
+  pointer-events: none;
 }
 
 header.scrolled .logo-full {
-  display: none;
+  opacity: 0;
+  transform: scale(.92);
 }
 
 header.scrolled .logo-scroll {
-  display: block;
-  animation: logo-swap .25s ease;
-}
-
-@keyframes logo-swap {
-  from {
-    opacity: 0;
-    transform: scale(.94);
-  }
-
-  to {
-    opacity: 1;
-    transform: none;
-  }
+  opacity: 1;
+  transform: translateY(-50%);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  header.scrolled .logo-scroll {
-    animation: none;
+  .logo {
+    transition: none;
   }
 }
 
