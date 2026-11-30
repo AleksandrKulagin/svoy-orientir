@@ -749,20 +749,25 @@ h2 {
 
   .fgrid {
     grid-template-columns: 1fr;
-    gap: 28px;
+    gap: 36px;
   }
 
-  /* на телефоне папки идут в один ряд с отступами 10% по краям и явным
-     вертикальным зазором между папками */
+  /* на телефоне папки идут в один ряд с отступами 15% по краям и явным
+     вертикальным зазором между папками; подписи крупнее, чем на пк */
   .fgrid .folder,
   .handy-row .folder {
-    width: 80%;
+    width: 70%;
     margin-inline: auto;
+  }
+
+  .fgrid .label,
+  .handy-row .label {
+    font-size: 1.15rem;
   }
 
   .handy-row {
     grid-template-columns: 1fr;
-    gap: 28px;
+    gap: 36px;
   }
 
   .letters {
@@ -3082,12 +3087,12 @@ button * {
 
   .fgrid {
     margin-top: 14px;
-    row-gap: 28px;
+    row-gap: 36px;
   }
 
   .handy-row {
     margin-top: 26px;
-    row-gap: 28px;
+    row-gap: 36px;
   }
 
   .handy-note {
