@@ -99,7 +99,7 @@ function VideoView() {
         </div>
         <ul className={`playlist ${view}`}>
           {view === 'table' && (
-            <li className="pl-head" aria-hidden="true"><span>№</span><span /><span>Название</span><span>Продолжительность</span></li>
+            <li className="pl-head" aria-hidden="true"><span>№</span><span /><span>Название</span><span><span className="pl-head-long">Продолжительность</span><span className="pl-head-short">Время</span></span></li>
           )}
           {VIDEOS.map((x, n) => (
             <li key={n}>

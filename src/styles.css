@@ -1596,6 +1596,10 @@ h2 {
   white-space: nowrap;
 }
 
+.pl-head-short {
+  display: none;
+}
+
 .pl-num {
   opacity: .7;
   font-weight: 400;
@@ -1684,6 +1688,49 @@ h2 {
 
   .vv-head {
     padding-right: 0;
+  }
+
+  /* описание — на всю ширину окна с его отступами, а не по ширине кадра (у вертикального видео он узкий) */
+  .vv-desc {
+    width: 100%;
+    margin: 16px 0 0;
+  }
+
+  /* таблица: уже колонки «№» и «Время», чтобы название влезало; название — до двух строк */
+  .playlist.table button,
+  .pl-head {
+    grid-template-columns: 1.1rem 24px minmax(0, 1fr) 3.4rem;
+    gap: 8px;
+  }
+
+  .playlist.table button {
+    padding: 10px;
+  }
+
+  .playlist.table .pl-ico {
+    width: 24px;
+    height: 24px;
+  }
+
+  .playlist.table .pl-title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
+    line-height: 1.25;
+  }
+
+  .pl-head {
+    padding: 0 10px 2px;
+  }
+
+  .pl-head-long {
+    display: none;
+  }
+
+  .pl-head-short {
+    display: inline;
   }
 }
 
