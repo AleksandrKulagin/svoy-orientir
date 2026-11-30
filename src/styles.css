@@ -427,10 +427,11 @@ h2 {
   font-size: clamp(.95rem, 1.9vw, 1.25rem);
   line-height: 1.22;
   overflow-wrap: break-word;
+  /* строки многострочной подписи выравниваются по ширине — примерно одинаковые */
+  text-wrap: balance;
 }
 
 .cactus .label {
-  font-size: clamp(1.05rem, 2.2vw, 1.4rem);
   text-shadow: 0 1px 8px rgba(0, 0, 0, .7);
 }
 
@@ -747,8 +748,21 @@ h2 {
   }
 
   .fgrid {
-    grid-template-columns: repeat(2, 1fr);
-    gap: 16px;
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+
+  /* на телефоне папки идут в один ряд с отступами 10% по краям и явным
+     вертикальным зазором между папками */
+  .fgrid .folder,
+  .handy-row .folder {
+    width: 80%;
+    margin-inline: auto;
+  }
+
+  .handy-row {
+    grid-template-columns: 1fr;
+    gap: 28px;
   }
 
   .letters {
@@ -770,10 +784,6 @@ h2 {
 
   .cta {
     display: none;
-  }
-
-  .handy-row {
-    grid-template-columns: 1fr 1fr;
   }
 
   .handy-left {
@@ -3072,12 +3082,12 @@ button * {
 
   .fgrid {
     margin-top: 14px;
-    row-gap: 12px;
+    row-gap: 28px;
   }
 
   .handy-row {
     margin-top: 26px;
-    row-gap: 12px;
+    row-gap: 28px;
   }
 
   .handy-note {
@@ -3117,5 +3127,195 @@ button * {
 @media (max-width: 360px) {
   .tariff.supervision .t-name {
     font-size: 1.2rem;
+  }
+}
+/* ====================================================================
+   Подсказка «папки кликабельны»: без вспышек и повторов — иконка
+   проявляется из пустого места, подъезжает к точке нажатия, отчётливо
+   нажимает (вдавливание папки с отдачей) и уходит в пустоту.
+   Подсказка одна на всю страницу (класс .play ставит App.jsx): при
+   прокрутке в обеих версиях — мышь и сенсор — она стоит на первой папке,
+   ближайшей к верху экрана (на сенсоре — к низу), 5 секунд без клика —
+   переходит к следующей видимой папке; клик по папке гасит подсказку
+   до перезагрузки страницы. Курсор для мыши, палец (touch.webp) для сенсора.
+   Точку нажатия задают --hx / --hy (в долях размера папки).
+   ==================================================================== */
+.folder {
+  --hx: 68%;
+  --hy: 78%;
+}
+
+.folder.toys {
+  --hy: 82%;
+}
+
+.folder.kid {
+  --hx: 66%;
+  --hy: 86%;
+}
+
+.folder.vid {
+  --hx: 64%;
+}
+
+.folder.cactus {
+  --hx: 66%;
+}
+
+.hint {
+  position: absolute;
+  left: var(--hx);
+  top: var(--hy);
+  z-index: 6;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  transition: opacity .15s;
+}
+
+/* иконка подсказки: кончик совмещён с точкой нажатия
+   (у курсора кончик — левый верхний угол, у пальца — на 39.6% ширины у верхнего края) */
+.hint-cursor,
+.hint-finger {
+  position: absolute;
+  height: auto;
+  max-width: none;
+  opacity: 0;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .45));
+}
+
+.hint-cursor {
+  left: -4px;
+  top: -1px;
+  width: 36px;
+  transform-origin: 10% 0;
+}
+
+.hint-finger {
+  display: none;
+  /* кончик пальца в touch.webp — на 39.6% ширины, ~1px от верха (при ширине 36px) */
+  left: -14px;
+  top: -1px;
+  width: 36px;
+  transform-origin: 39.6% 1px;
+}
+
+/* сенсорное устройство (мыши нет) — палец вместо курсора */
+@media (hover: none), (pointer: coarse) {
+  .hint-cursor {
+    display: none;
+  }
+
+  .hint-finger {
+    display: block;
+  }
+}
+
+/* один цикл: запускается, когда включается класс .play */
+.folder.play .hint-cursor,
+.folder.play .hint-finger {
+  animation: hint-move 1.6s cubic-bezier(.4, 0, .2, 1) 1;
+}
+
+/* нажатие двигает и картинку папки, и текст на ней — синхронно */
+.folder.play .bg,
+.folder.play .label {
+  animation: hint-press 1.6s cubic-bezier(.4, 0, .2, 1) 1;
+}
+
+/* из пустого места проявился → подъехал → нажал → отпустил → уехал в пустоту */
+@keyframes hint-move {
+  0% {
+    opacity: 0;
+    transform: translate(44px, 118px);
+    animation-timing-function: ease-out;
+  }
+
+  10% {
+    opacity: 1;
+    animation-timing-function: cubic-bezier(.22, .61, .36, 1);
+  }
+
+  38% {
+    opacity: 1;
+    transform: translate(0, 0);
+    animation-timing-function: ease-in;
+  }
+
+  46% {
+    opacity: 1;
+    transform: translate(1px, 2px) scale(.78);
+    animation-timing-function: ease-out;
+  }
+
+  54% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+
+  78% {
+    opacity: 1;
+    transform: translate(0, 0);
+    animation-timing-function: ease-in;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(52px, 96px);
+  }
+}
+
+/* вдавливание папки под нажатием */
+@keyframes hint-press {
+  0%,
+  44% {
+    transform: none;
+  }
+
+  48% {
+    transform: scale(.95);
+  }
+
+  56% {
+    transform: scale(1.01);
+  }
+
+  62%,
+  100% {
+    transform: none;
+  }
+}
+
+/* когда пользователь сам навёл мышь на папку — свой курсор уже виден, подсказку прячем */
+@media (hover: hover) and (pointer: fine) {
+  .folder:hover .hint {
+    opacity: 0;
+  }
+}
+
+.folder:focus-visible .hint {
+  opacity: 0;
+}
+
+@media (max-width: 760px) {
+  .hint-cursor {
+    width: 30px;
+  }
+
+  .hint-finger {
+    width: 30px;
+    left: -12px;
+    top: -1px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hint {
+    display: none;
+  }
+
+  .folder.play .bg,
+  .folder.play .label {
+    animation: none;
   }
 }
