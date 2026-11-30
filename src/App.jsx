@@ -23,7 +23,7 @@ import potencial from './assets/potencial.webp'
 import podruchny from './assets/podruchny.webp'
 import podruchnyMobile from './assets/podruchny-mobile.webp'
 import childHead from './assets/child-head.webp'
-import kidsPhoto from './assets/kids.jpg'
+import kidsPhoto from './assets/kids.webp'
 
 const LETTERS = 'АБВГДЕЖЗИКЛМНОПРСТУФХЦЧШЩЭЮЯ'.split('')
 // главная страница (учитывает base из Vite)
@@ -201,7 +201,7 @@ function Folder({ img, cls = '', deco, label, aria, onClick }) {
   return (
     <button ref={btnRef} type="button" className={`folder${cls ? ` ${cls}` : ''}${playing ? ' play' : ''}`} onClick={handleClick} aria-label={aria}>
       {deco}
-      <img className="bg" src={img} alt="" />
+      <img className="bg" src={img} alt="" loading="lazy" decoding="async" />
       {label && <span className="label">{label}</span>}
       <span className="hint" aria-hidden="true" onAnimationEnd={() => setPlaying(false)}>
         {/* курсор для мыши и палец для сенсора — переключаются в CSS */}
@@ -217,8 +217,8 @@ function Tariff({ name, img, color, badge, intro, items, price, onEnroll, icon, 
     <article className={`tariff${cls ? ` ${cls}` : ''}`} style={{ '--tc': color }}>
       {badge && <div className="t-badge">{badge}</div>}
       <div className="t-head">
-        {img && <img className="bg" src={img} alt="" />}
-        {icon && <img className="t-icon" src={icon} alt="" />}
+        {img && <img className="bg" src={img} alt="" loading="lazy" decoding="async" />}
+        {icon && <img className="t-icon" src={icon} alt="" loading="lazy" decoding="async" />}
         <h3 className="t-name">{name}</h3>
       </div>
       <div className="t-body">
@@ -310,8 +310,8 @@ export default function App() {
       <header className={scrolled ? 'scrolled' : ''} style={activeId ? { '--accent': NAV.find(([id]) => id === activeId)[2] } : undefined}>
         <div className="hbar">
         <a className="logo-link" href={HOME} onClick={goHome} aria-label="Сезонный трек для родителей детей с ТМНР «Свой ориентир» — на главную">
-            <img className="logo logo-full" src={logo} alt="" />
-            <img className="logo logo-scroll" src={logoScroll} alt="" />
+            <img className="logo logo-full" src={logo} decoding="async" alt="" />
+            <img className="logo logo-scroll" src={logoScroll} decoding="async" alt="" />
           </a>
         <nav>{NAV.map(([id, t]) => <a key={id} href={`#${id}`} aria-current={activeId === id ? 'true' : undefined}>{t}</a>)}</nav>
         <a className="cta" href="#tariffs-card">Записаться</a>
@@ -334,7 +334,7 @@ export default function App() {
         <div className="cover">
           <picture>
             <source media="(max-width: 760px)" srcSet={posterWide} />
-            <img src={poster} alt="Сезонный трек для родителей детей с ТМНР «Свой ориентир»" />
+            <img src={poster} fetchpriority="high" decoding="async" alt="Сезонный трек для родителей детей с ТМНР «Свой ориентир»" />
           </picture>
         </div>
         <div className="side">
@@ -344,7 +344,7 @@ export default function App() {
             <p>«Свой ориентир» поможет вам не оставаться один на один с переживаниями, найти понимание, внутреннюю опору и ресурсы, чтобы двигаться дальше.</p>
           </div>
           <div className="sand">
-            <img className="kid-label" src={kidLabel} alt="" />
+            <img className="kid-label" src={kidLabel} alt="" loading="lazy" decoding="async" />
             <span>МОЖНО ЧТО-ТО<br />ПРО РАЗДЕЛЫ</span>
           </div>
         </div>
@@ -352,15 +352,15 @@ export default function App() {
 
       <section className="promo">
         <div className="promo-media">
-          <img className={promoAlt ? '' : 'on'} src={promo1} alt="Мама сидит рядом с плачущим малышом и поддерживает его" aria-hidden={promoAlt} />
-          <img className={promoAlt ? 'on' : ''} src={promo2} alt="Малыш с радостью играет с цветными сенсорными материалами" aria-hidden={!promoAlt} loading="lazy" decoding="async" />
+          <img className={promoAlt ? '' : 'on'} src={promo1} width="900" height="600" alt="Мама сидит рядом с плачущим малышом и поддерживает его" aria-hidden={promoAlt} />
+          <img className={promoAlt ? 'on' : ''} src={promo2} width="900" height="600" alt="Малыш с радостью играет с цветными сенсорными материалами" aria-hidden={!promoAlt} loading="lazy" decoding="async" />
         </div>
         <div className="promo-side">
           <div className="promo-top">
             <button type="button" className="switch" role="switch" aria-checked={promoAlt} aria-label="Сменить изображение" onClick={() => setPromoAlt(!promoAlt)}>
               <span className="switch-knob" />
             </button>
-            <img className="promo-arrow" src={potencial} alt="" aria-hidden="true" />
+            <img className="promo-arrow" src={potencial} alt="" aria-hidden="true" loading="lazy" decoding="async" />
           </div>
           <p className="promo-text">С помощью трека Вы найдете инструменты к развитию коммуникативного потенциала с Вашим ребенком. <span className="lead">Довольны будут все!</span></p>
         </div>
@@ -379,7 +379,7 @@ export default function App() {
           <div className="handy-left">
             <picture>
               <source media="(max-width: 760px)" srcSet={podruchnyMobile} />
-              <img className="handy-title" src={podruchny} alt="Подручный — полезные материалы" />
+              <img className="handy-title" src={podruchny} width="800" height="432" decoding="async" alt="Подручный — полезные материалы" />
             </picture>
             <div className="handy-note"><span className="hn">Можно какое-то описание добавить</span><span className="hn-ex" aria-hidden="true">!</span><span className="hn-ex" aria-hidden="true">!</span></div>
           </div>
@@ -417,7 +417,7 @@ export default function App() {
             </ul>
             <p><b>«Свой ориентир» — это возможность выбрать поддержку, которая нужна Вам сейчас.</b> Определите комфортный формат участия, найдите время для себя и позвольте себе получить заботу, понимание и опору, которых порой так не хватает.</p>
           </div>
-          <img className="ti-photo" src={kidsPhoto} alt="Дети выполняют упражнения в комнате" />
+          <img className="ti-photo" src={kidsPhoto} width="800" height="800" loading="lazy" decoding="async" alt="Дети выполняют упражнения в комнате" />
         </div>
         <div className="tgrid" id="tariffs-card" ref={trackRef} onScroll={onTrackScroll}>
           <Tariff name="Первый ориентир" img={folderGreen} color="#19786f" price={0} onEnroll={() => setOpen({ tariff: 'intro' })}

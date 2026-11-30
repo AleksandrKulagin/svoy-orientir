@@ -4,6 +4,18 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Сезонный трек «Свой ориентир»</title>
+    <script>
+      // Страница всегда открывается сверху: отключаем восстановление прокрутки и якорь из адреса
+      // ещё до первой отрисовки — поэтому нет прыжка и моргания при перезагрузке.
+      try {
+        if ('scrollRestoration' in history) history.scrollRestoration = 'manual'
+        if (location.hash) history.replaceState(null, '', location.pathname + location.search)
+      } catch (e) {}
+    </script>
+    <style>
+      /* Базовый фон страницы до загрузки стилей — чтобы не было белой вспышки при перезагрузке */
+      html, body { margin: 0; background: #f5f1ea; }
+    </style>
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="preload" href="/fonts/TildaSans-VF.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
