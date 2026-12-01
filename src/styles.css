@@ -807,6 +807,15 @@ h2 {
   .ti-photo {
     max-height: 260px;
   }
+
+  .t-btn,
+  .t-price {
+    width: 100%;
+  }
+
+  .t-price {
+    text-align: center;
+  }
 }
 
 .cursor {
@@ -3373,5 +3382,17 @@ button * {
   .folder.play .bg,
   .folder.play .label {
     animation: none;
+  }
+}
+
+@media (min-width: 761px) and (max-width: 953px) {
+
+  .t-btn,
+  .t-price {
+    width: 100%;
+  }
+
+  .t-price {
+    text-align: center;
   }
 }
