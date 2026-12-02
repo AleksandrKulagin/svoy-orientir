@@ -25,6 +25,14 @@ export const TARIFFS = {
   supervision: { title: 'Супервизионный ориентир специалисту', color: COLORS.red, price: 799 },
 }
 
+// Подвал страницы: логотип, навигация и контакты. Тексты и ссылки — здесь, чтобы их было легко менять.
+export const FOOTER = {
+  blurb: 'Сезонный трек для родителей детей с ТМНР.',
+  email: 'info@svoj-orientir.ru',
+  phone: '+7 (495) 123-45-67',
+  copyright: '© 2026 «Свой ориентир». Сезонный трек для родителей детей с ТМНР.',
+}
+
 // Видео раздела. Список собирается АВТОМАТИЧЕСКИ из папки public/videos (см. vite-plugin-videos.js):
 // каждый mp4/webm/mov-файл становится видео, а картинка с тем же именем — его постером.
 import videoFiles from 'virtual:videos'

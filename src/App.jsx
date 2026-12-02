@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import './styles.css'
 import Dialog from './Dialog.jsx'
-import { COLORS, TARIFFS, priceText } from './content.js'
+import { COLORS, TARIFFS, priceText, FOOTER } from './content.js'
 import EnrollDialog from './EnrollDialog.jsx'
 import cursor from './assets/cursor.webp'
 import touch from './assets/touch.webp'
@@ -233,6 +233,43 @@ function Tariff({ name, img, color, badge, intro, items, price, onEnroll, icon, 
   )
 }
 
+function Footer() {
+  return (
+    <footer className="footer">
+      <div className="f-inner">
+        <div className="f-brand">
+          <a className="logo-link f-logo-link" href={HOME} onClick={(e) => { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }) }} aria-label="«Свой ориентир» — на главную">
+            <img className="logo f-logo-img" src={logoScroll} decoding="async" alt="" />
+          </a>
+          <p className="f-blurb">{FOOTER.blurb}</p>
+        </div>
+        <nav className="f-nav" aria-label="Разделы">
+          <p>
+            Разделы
+          </p>
+          <div className="nav-footer">
+            {NAV.map(([id, t]) => (
+            <a key={id} href={`#${id}`}>{t}</a>
+          ))}
+          </div>
+        </nav>
+        <div className="f-contact">
+          <p>
+            Контакты
+          </p>
+          <div className="f-contact-field">
+            <a className="f-contact-link" href={`mailto:${FOOTER.email}`}>{FOOTER.email}</a>
+            <a className="f-contact-link" href={`tel:${FOOTER.phone.replace('+', '%2B')}`}>{FOOTER.phone}</a>
+          </div>
+        </div>
+      </div>
+      <div className="f-bottom">
+        <p>{FOOTER.copyright}</p>
+      </div>
+    </footer>
+  )
+}
+
 export default function App() {
   const [open, setOpen] = useState(null)
   const [scrolled, setScrolled] = useState(false)
@@ -441,6 +478,8 @@ export default function App() {
         <span className="totop-label" aria-hidden="true">Наверх</span>
         <svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true"><path d="M8 13V3M3.5 7.5L8 3l4.5 4.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
       </button>
+
+      <Footer />
 
       {open && (open.tariff
         ? <EnrollDialog tariff={open.tariff} onClose={() => setOpen(null)} />

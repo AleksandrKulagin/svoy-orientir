@@ -818,6 +818,142 @@ h2 {
   }
 }
 
+/* ====================================================================
+   Футер: тёмно-мятный блок с логотипом, навигацией по разделам и
+   контактами. Радиусы, кнопки и цвета согласованы со стилем сайта.
+   ==================================================================== */
+.footer {
+  background: #264641;
+  color: #eef1ee;
+  border-radius: 32px 32px 0 0;
+}
+
+.f-inner {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 20px;
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 24px;
+}
+
+.f-brand {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.f-logo-link {
+  display: inline-block;
+  width: fit-content;
+  justify-self: start;
+}
+
+.f-logo-img {
+  height: 56px;
+  display: block;
+  filter: drop-shadow(0 10px 18px rgba(0, 0, 0, .35));
+}
+
+.f-logo-link:focus-visible {
+  outline: 2px solid #eef1ee;
+  outline-offset: 4px;
+  border-radius: 12px;
+}
+
+.f-blurb {
+  margin: 0;
+  font-family: var(--font-accent);
+  font-size: 1.02rem;
+  line-height: 1.35;
+  color: #d8e3df;
+  max-width: 44ch;
+}
+
+.f-nav p {
+  margin: 0;
+  padding-bottom: 10px;
+  font: 600 .92rem var(--font-main);
+}
+
+.nav-footer {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.nav-footer a,
+.f-contact-link {
+  display: block;
+  padding: 11px 16px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, .08);
+  color: #eef1ee;
+  font: 600 .92rem var(--font-main);
+  text-decoration: none;
+  transition: background-color .35s ease, color .35s ease;
+}
+
+.nav-footer a:hover,
+.nav-footer a:focus-visible,
+.f-contact-link:hover,
+.f-contact-link:focus-visible {
+  background: #E1F0EB;
+  color: #19786f;
+}
+
+.f-contact {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.f-contact p {
+  margin: 0;
+  font: 600 .92rem var(--font-main);
+}
+
+.f-contact-field {
+  display: grid;
+  grid-template-columns: repeat(1, 1fr);
+  gap: 10px;
+}
+
+.f-bottom {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 16px 20px 28px;
+  border-top: 1px solid rgba(255, 255, 255, .16);
+}
+
+.f-bottom p {
+  margin: 0;
+  font: 400 .85rem var(--font-main);
+  color: #b8c6c1;
+  line-height: 1.55;
+}
+
+@media (max-width: 760px) {
+  .f-inner {
+    grid-template-columns: 1fr;
+    gap: 20px;
+    padding: 24px 16px;
+  }
+
+  .f-logo-img {
+    height: 48px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .nav-footer a,
+  .f-contact-link,
+  .f-logo-img {
+    transition: none;
+  }
+}
+
 .cursor {
   height: 1.1em;
   width: auto;
@@ -2845,10 +2981,6 @@ img {
     padding: 11px 16px;
     font-size: 1rem;
     line-height: 1.2;
-  }
-
-  .logo {
-    height: 77px;
   }
 
   .hspace {
