@@ -826,6 +826,7 @@ h2 {
   background: #264641;
   color: #eef1ee;
   border-radius: 32px 32px 0 0;
+  margin: 50px 0 0 0;
 }
 
 .f-inner {
@@ -3211,7 +3212,7 @@ img {
   }
 
   #tariffs {
-    padding-bottom: 48px;
+    padding-bottom: 50px;
   }
 }
 
