@@ -60,8 +60,7 @@ header {
   left: 0;
   right: 0;
   z-index: 50;
-  padding: 0 20px;
-  /* одно поле 20px с контентом и футером на всех ширинах */
+  padding: 0 20px; /* одно поле 20px с контентом и футером на всех ширинах */
   pointer-events: none;
 }
 
@@ -2309,12 +2308,14 @@ img {
   }
 }
 
-/* Тарифы на телефоне — слайдер: карточки листаются вбок, следующая «выглядывает» */
+/* Тарифы на телефоне и планшете (до 1020px) — слайдер: карточки листаются вбок,
+   следующая «выглядывает». От 1021px тарифы снова сетка в три колонки, где
+   колонка уже не узкая (≥ 311px) */
 .tdots {
   display: none;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 1020px) {
   .tgrid {
     display: flex;
     width: auto;
@@ -2334,7 +2335,9 @@ img {
     display: none;
   }
 
-  /* карточка по центру; справа и слева выглядывают соседние (36 px поля − 14 px зазор = 22 px) */
+  /* карточка по центру; справа и слева выглядывают соседние (36 px поля − 14 px зазор = 22 px).
+     Телефон (≤760px): карточка почти во всю ширину. На планшете (761–1020px) карточка
+     меньше — переопределяется ниже, в планшетном блоке */
   .tariff {
     flex: 0 0 calc(100% - 72px);
     scroll-snap-align: center;
@@ -2350,17 +2353,9 @@ img {
     margin-right: 36px;
   }
 
-  .t-foot {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 10px;
-    padding: 12px 14px 14px;
-  }
-
-  .t-btn {
-    margin: 0;
-    width: 100%;
-    padding: 12px 16px;
+  /* третий тариф: название в три строки правее значка */
+  .tariff.supervision .t-name {
+    inset: auto 8% 14px calc(4% + clamp(42px, 13.4%, 51px) + 6px);
   }
 
   .tdots {
@@ -2391,6 +2386,194 @@ img {
   .tdots button[aria-current="true"] {
     width: 24px;
     background: #2d4b46;
+  }
+}
+
+/* на телефоне цена и кнопка в узкой карточке не помещаются рядом — встают столбиком */
+@media (max-width: 760px) {
+  .t-foot {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 12px 14px 14px;
+  }
+
+  .t-btn {
+    margin: 0;
+    width: 100%;
+    padding: 12px 16px;
+  }
+}
+
+/* Планшетный слайдер (761–1020px): карточка папки здесь в 1.2–1.6 раза шире телефонной
+   (на экране 375px карточка 303px), поэтому значок и тексты растут вместе с папкой —
+   те же пропорции, что в телефонном дизайне. Все размеры заданы в cqw от ширины
+   карточки (контейнер — сама .tariff), значения = телефонные пиксели ÷ 303px:
+   значок 42px → 13.86% папки, название 22.4px → 7.39cqw, список 14.4px → 4.75cqw
+   и т.д. Телефон (≤760px) и сетка от 1021px остаются в фиксированных пикселях */
+@media (min-width: 761px) and (max-width: 1020px) {
+  /* карточка средняя в любой ориентации: ~46% ширины окна, но не меньше 360px
+     и не больше 540px. В горизонтальной ориентации (окно широкое и низкое)
+     карточка не мельчит: 360px хватает текстам, а где высота позволяет, карточка
+     ещё и влезает в экран по высоте — ширина ограничена и высотой окна
+     (высота карточки ≈ 1.72 ширины) */
+  .tgrid {
+    --tw: clamp(360px, min(46vw, (100vh - 56px) * .58), 540px);
+  }
+
+  /* svh — высота окна с учётом панелей браузера (если поддерживается) */
+  @supports (height: 1svh) {
+    .tgrid {
+      --tw: clamp(360px, min(46vw, (100svh - 56px) * .58), 540px);
+    }
+  }
+
+  .tariff {
+    container-type: inline-size;
+    flex-basis: var(--tw);
+  }
+
+  /* боковые поля растут (50% − половина карточки), чтобы первая и последняя
+     карточки вставали по центру так же, как средняя при прокрутке */
+  .tariff:first-child {
+    margin-left: max(36px, calc(50% - var(--tw) / 2));
+  }
+
+  .tariff:last-child {
+    margin-right: max(36px, calc(50% - var(--tw) / 2));
+  }
+
+  /* значок «Супервизионного ориентира»: как на телефоне — 13.9% ширины папки
+     (перебивает базовый clamp(42px, 13.4%, 51px) тем же селектором, но ниже по файлу) */
+  .tariff.supervision .t-icon {
+    width: 13.86%;
+  }
+
+  /* название в три строки правее значка: нижний отступ и зазор до значка — в долях папки */
+  .tariff.supervision .t-name {
+    inset: auto 8% 4.62cqw calc(4% + 13.86% + 1.98cqw);
+  }
+
+  .t-name {
+    font-size: 7.39cqw;
+  }
+
+  /* плашка с подарком поднимается над карточкой пропорционально (28px → 9.24cqw) */
+  .t-badge {
+    top: -9.24cqw;
+    padding: 3.3cqw;
+    border-radius: 3.3cqw;
+    font-size: 4.62cqw;
+  }
+
+  .t-body {
+    gap: 3.3cqw;
+    padding: 5.94cqw 7.26cqw;
+    border-radius: 0 0 7.92cqw 7.92cqw;
+  }
+
+  .t-intro {
+    font-size: 5.28cqw;
+  }
+
+  .t-list {
+    gap: 1.65cqw;
+    line-height: 1.4;
+    font-size: 4.75cqw;
+  }
+
+  .t-foot {
+    gap: 3.3cqw 3.96cqw;
+    padding: 3.96cqw 4.62cqw;
+    border-radius: 5.28cqw;
+  }
+
+  .t-price {
+    font-size: 5.02cqw;
+  }
+
+  .t-price strong {
+    font-size: 6.07cqw;
+  }
+
+  .t-btn {
+    padding: 3.63cqw 7.26cqw;
+    border-radius: 3.96cqw;
+    font-size: 5.02cqw;
+  }
+
+  /* плашка с подарком над средней карточкой поднимается выше — поле слайдера над
+     карточками тоже выше, чтобы её не подрезало (макс. вылет 9.24cqw × 540px ≈ 50px) */
+  .tgrid {
+    padding-top: 54px;
+  }
+}
+
+/* Смартфон в горизонтальной ориентации (окно 761–960px шириной и не выше 500px):
+   карточки снова почти во всю ширину, как раньше, — с телефонными размерами текста.
+   Планшетная «середина» подстраховалась высотой окна, но телефонное окно низкое,
+   и карточка при такой подстройке мельчает — здесь окно высотой карточку всё равно
+   не вместит, пусть карточка будет широкой (телефонные пропорции, как на ≤760px:
+   cqw-правила планшетного блока перебиваются исходными пикселями) */
+@media (min-width: 761px) and (max-width: 960px) and (orientation: landscape) and (max-height: 500px) {
+  .tgrid {
+    --tw: calc(100% - 72px);
+    padding-top: 30px;
+  }
+
+  .tariff.supervision .t-icon {
+    width: clamp(42px, 13.4%, 51px);
+  }
+
+  .tariff.supervision .t-name {
+    inset: auto 8% 14px calc(4% + clamp(42px, 13.4%, 51px) + 6px);
+  }
+
+  .t-name {
+    font-size: clamp(1.4rem, 2.6vw, 2rem);
+  }
+
+  .t-badge {
+    top: -28px;
+    padding: 10px;
+    border-radius: 10px;
+    font-size: .875rem;
+  }
+
+  .t-body {
+    gap: 14px;
+    padding: 22px;
+    border-radius: 0 0 24px 24px;
+  }
+
+  .t-intro {
+    font-size: 1rem;
+  }
+
+  .t-list {
+    gap: 8px;
+    line-height: 1.5;
+    font-size: .9rem;
+  }
+
+  .t-foot {
+    gap: 10px 12px;
+    padding: 12px 14px;
+    border-radius: 16px;
+  }
+
+  .t-price {
+    font-size: .95rem;
+  }
+
+  .t-price strong {
+    font-size: 1.35rem;
+  }
+
+  .t-btn {
+    padding: 11px 22px;
+    border-radius: 12px;
+    font-size: .95rem;
   }
 }
 
@@ -3178,6 +3361,14 @@ img {
     margin: 0 0 20px;
   }
 
+  #tariffs {
+    padding-bottom: 50px;
+  }
+}
+
+/* Сетка тарифов на широком экране (от 1021px): три колонки одинаковой высоты.
+   До 1020px тарифы показаны слайдером — правила выше */
+@media (min-width: 1021px) {
   .tgrid {
     gap: 24px;
     container-type: inline-size;
@@ -3222,10 +3413,6 @@ img {
     padding: 10px 19px;
     font-size: 15.6px;
   }
-
-  #tariffs {
-    padding-bottom: 50px;
-  }
 }
 
 /* Без подсветки при касании на телефоне: серая/синяя вспышка на кнопках, ссылках и папках,
@@ -3243,11 +3430,6 @@ button * {
 
 /* Телефон */
 @media (max-width: 760px) {
-
-  /* третий тариф: название в три строки правее значка */
-  .tariff.supervision .t-name {
-    inset: auto 8% 14px calc(4% + clamp(42px, 13.4%, 51px) + 6px);
-  }
 
   /* «Подручный»: картинка не шире 40% (зазор .handy-left — из базового правила) */
   .handy-title {
@@ -3529,17 +3711,5 @@ button * {
   .folder.play .bg,
   .folder.play .label {
     animation: none;
-  }
-}
-
-@media (min-width: 761px) and (max-width: 953px) {
-
-  .t-btn,
-  .t-price {
-    width: 100%;
-  }
-
-  .t-price {
-    text-align: center;
   }
 }
