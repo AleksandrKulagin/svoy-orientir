@@ -278,11 +278,17 @@ export default function App() {
   const [activeId, setActiveId] = useState(null) // раздел, который сейчас на экране
   const trackRef = useRef(null)
   const [slide, setSlide] = useState(0)
-  // слайдер тарифов (на телефоне): карточка встаёт по центру экрана — это положение прокрутки, при котором она по центру
+  // слайдер тарифов: положение прокрутки для карточки — как она «встаёт» по прилипанию.
+  // На телефоне (≤760px) карточка на экране одна и прилипает по центру — точка
+  // ставит её в центр. На планшете и в узком окне (761–1020px) карточек на экране
+  // две и прилипают они к левому краю — точка докатывает карточку до левого края
+  // (у последней карточки это положение совпадает с парой «вторая + третья»)
   const slideLeft = (i) => {
     const el = trackRef.current
     const card = el.children[i]
-    const left = card.offsetLeft - (el.clientWidth - card.offsetWidth) / 2
+    const left = getComputedStyle(card).scrollSnapAlign.includes('start')
+      ? card.offsetLeft
+      : card.offsetLeft - (el.clientWidth - card.offsetWidth) / 2
     return Math.max(0, Math.min(left, el.scrollWidth - el.clientWidth))
   }
   const onTrackScroll = () => {
@@ -311,8 +317,8 @@ export default function App() {
     document.body.style.overflow = 'hidden'
     return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = '' }
   }, [menuOpen])
-  useEffect(() => { // на широком экране меню не нужно
-    const mq = window.matchMedia('(min-width: 761px)')
+  useEffect(() => { // на широком экране (от 851px) меню не нужно
+    const mq = window.matchMedia('(min-width: 851px)')
     const on = () => mq.matches && setMenuOpen(false)
     mq.addEventListener('change', on)
     return () => mq.removeEventListener('change', on)
@@ -418,7 +424,7 @@ export default function App() {
               <source media="(max-width: 760px)" srcSet={podruchnyMobile} />
               <img className="handy-title" src={podruchny} width="800" height="432" decoding="async" alt="Подручный — полезные материалы" />
             </picture>
-            <div className="handy-note"><span className="hn">Можно какое-то описание добавить</span><span className="hn-ex" aria-hidden="true">!</span><span className="hn-ex" aria-hidden="true">!</span></div>
+            <div className="handy-note"><span className="hn">Полезные подсказки и видео на каждый день</span><span className="hn-ex" aria-hidden="true">!</span><span className="hn-ex" aria-hidden="true">!</span></div>
           </div>
           <Folder img={folderKid} cls="kid" label="Микрошаги к самостоятельности" onClick={go('micro')} />
           <Folder img={folderVideo} cls="vid" aria="Смотреть видео" onClick={go('video')} />
