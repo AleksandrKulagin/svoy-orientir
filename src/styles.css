@@ -1066,14 +1066,13 @@ h2 {
   min-width: 0;
   min-height: 0;
   overflow: auto;
-  padding: 50px 20px 20px;
-  ;
   background: #fff;
   border-radius: var(--r-in);
   color: var(--ink);
 }
 
 .opanel.dark {
+  padding: 20px;
   background: #1a0b0e;
   color: #f6e9eb;
 }
@@ -1149,8 +1148,8 @@ h2 {
 }
 
 .content {
-  padding-right: 44px;
   line-height: 1.55;
+  padding: 20px 50px 20px 20px;
 }
 
 .content p {
@@ -1206,6 +1205,7 @@ h2 {
 .form {
   display: grid;
   gap: 14px;
+  padding: 30px 20px 20px;
 }
 
 .form label {
@@ -1782,10 +1782,6 @@ h2 {
   .ofolder {
     --pad: 10px;
     --r-in: 18px;
-  }
-
-  .opanel {
-    padding: 30px 16px 20px;
   }
 
   .opanel.letter {
