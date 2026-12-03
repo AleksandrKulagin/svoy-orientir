@@ -454,7 +454,7 @@ export default function App() {
             </ul>
             <p><b>«Свой ориентир» — это выбор поддержки, которая нужна Вам сейчас.</b> Найдите комфортный формат и время для себя.</p>
           </div>
-          <img className="ti-photo" src={kidsPhoto} width="800" height="800" loading="lazy" decoding="async" alt="Дети выполняют упражнения в комнате" />
+          <img className="ti-photo" src={kidsPhoto} width="800" height="603" loading="lazy" decoding="async" alt="Дети выполняют упражнения в комнате" />
         </div>
         <div className="tgrid" id="tariffs-card" ref={trackRef} onScroll={onTrackScroll}>
           <Tariff name="Первый ориентир" img={folderGreen} color="#19786f" price={0} onEnroll={() => setOpen({ tariff: 'intro' })}
