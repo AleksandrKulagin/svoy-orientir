@@ -60,7 +60,8 @@ header {
   left: 0;
   right: 0;
   z-index: 50;
-  padding: 0 20px; /* одно поле 20px с контентом и футером на всех ширинах */
+  padding: 0 20px;
+  /* одно поле 20px с контентом и футером на всех ширинах */
   pointer-events: none;
 }
 
@@ -680,6 +681,7 @@ h2 {
   gap: 8px;
   font: 400 .9rem/1.5 var(--font-accent);
   text-align: justify;
+  hyphens: auto;
 }
 
 .t-list li {
@@ -816,6 +818,9 @@ h2 {
 
   .ti-photo {
     max-height: 260px;
+    /* лица детей в верхней половине кадра: при обрезке по высоте (экраны шире ~400px)
+       центрирование по умолчанию отрезало головы */
+    object-position: 50% 15%;
   }
 
   .t-btn,
@@ -2355,7 +2360,9 @@ img {
      Телефон (≤760px): карточка почти во всю ширину. На планшете (761–1020px) карточек
      две на экран — переопределяется ниже, в планшетном блоке */
   .tariff {
-    flex: 0 0 calc(100% - 72px);
+    /* почти во всю ширину экрана, но не шире 420px: на широком телефоне и в горизонтали
+       (481–760px) карточка иначе растягивалась до 673px при тех же мелких текстах */
+    flex: 0 0 min(calc(100% - 72px), 320px);
     scroll-snap-align: center;
     scroll-snap-stop: always;
     filter: drop-shadow(0 10px 14px color-mix(in srgb, var(--tc) 38%, transparent));
@@ -2430,6 +2437,7 @@ img {
    название 22.4px → 7.39cqw, список 14.4px → 4.75cqw и т.д.
    Телефон (≤760px) и сетка от 1021px остаются в фиксированных пикселях */
 @media (min-width: 761px) and (max-width: 1020px) {
+
   /* половина ширины слайдера минус ползазора: 2 карточки + 1 зазор = ровно экран */
   .tgrid {
     --tw: calc(50% - 7px);
@@ -2438,7 +2446,8 @@ img {
   .tariff {
     container-type: inline-size;
     flex-basis: var(--tw);
-    scroll-snap-align: start; /* пары карточек встают от левого края слайдера */
+    scroll-snap-align: start;
+    /* пары карточек встают от левого края слайдера */
   }
 
   /* без боковых полей: первая пара начинается от края, вторая докатывается
@@ -2490,24 +2499,32 @@ img {
     font-size: 4.75cqw;
   }
 
+  /* цена и кнопка всегда в одну строку: раньше при 761–860px «Бесплатно» не влезало
+     рядом с кнопкой и кнопка падала вниз, а у соседних карточек оставалась в строке */
   .t-foot {
+    flex-wrap: nowrap;
     gap: 3.3cqw 3.96cqw;
     padding: 3.96cqw 4.62cqw;
     border-radius: 5.28cqw;
   }
 
   .t-price {
+    min-width: 0;
     font-size: 5.02cqw;
+    white-space: nowrap;
   }
 
   .t-price strong {
+    margin-left: 0;
     font-size: 6.07cqw;
   }
 
   .t-btn {
-    padding: 3.63cqw 7.26cqw;
+    flex-shrink: 0;
+    padding: 3.63cqw 5.9cqw;
     border-radius: 3.96cqw;
     font-size: 5.02cqw;
+    white-space: nowrap;
   }
 
   /* плашка с подарком над средней карточкой поднимается выше — поле слайдера над

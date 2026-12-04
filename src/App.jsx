@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import './styles.css'
 import Dialog from './Dialog.jsx'
 import { COLORS, TARIFFS, priceText, FOOTER } from './content.js'
@@ -291,16 +291,45 @@ export default function App() {
       : card.offsetLeft - (el.clientWidth - card.offsetWidth) / 2
     return Math.max(0, Math.min(left, el.scrollWidth - el.clientWidth))
   }
+  // «Страницы» слайдера — точки под ним. У каждой страницы свой индекс первой карточки, которая
+  // встаёт в это положение прокрутки: на телефоне страниц три (по карточке), на планшете две
+  // (пары 1+2 и 2+3 — положения второй и третьей карточек совпадают, и третья точка никогда не
+  // загоралась), от 1021px прокрутки нет — страница одна, а точки скрыты в CSS.
+  const [pages, setPages] = useState([0, 1, 2])
+  const getPages = () => {
+    const el = trackRef.current
+    if (!el) return [0]
+    const starts = [], seen = []
+    for (let i = 0; i < el.children.length; i++) {
+      const left = Math.round(slideLeft(i))
+      if (!seen.some((l) => Math.abs(l - left) < 2)) { seen.push(left); starts.push(i) }
+    }
+    return starts
+  }
   const onTrackScroll = () => {
     const el = trackRef.current
     if (!el) return
     let best = 0, dist = Infinity
-    for (let i = 0; i < el.children.length; i++) {
-      const d = Math.abs(slideLeft(i) - el.scrollLeft)
-      if (d < dist) { dist = d; best = i }
-    }
+    getPages().forEach((card, k) => {
+      const d = Math.abs(slideLeft(card) - el.scrollLeft)
+      if (d < dist) { dist = d; best = k }
+    })
     setSlide(best)
   }
+  // число страниц зависит от ширины экрана — пересчитываем при загрузке и при каждом изменении размера
+  useLayoutEffect(() => {
+    const el = trackRef.current
+    if (!el) return
+    const sync = () => {
+      const next = getPages()
+      setPages((prev) => (prev.length === next.length && prev.every((v, k) => v === next[k]) ? prev : next))
+      onTrackScroll()
+    }
+    sync()
+    const ro = new ResizeObserver(sync)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
   // клик по логотипу — на главную: в начало страницы без перезагрузки, меню закрывается, #раздел убирается из адреса
   const goHome = (e) => {
     e.preventDefault()
@@ -308,7 +337,7 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' })
     try { window.history.replaceState(null, '', window.location.pathname + window.location.search) } catch { /* ignore */ }
   }
-  const goSlide = (i) => trackRef.current.scrollTo({ left: slideLeft(i), behavior: 'smooth' })
+  const goSlide = (k) => trackRef.current.scrollTo({ left: slideLeft(pages[k] ?? 0), behavior: 'smooth' })
   const [menuOpen, setMenuOpen] = useState(false)
   useEffect(() => {
     if (!menuOpen) return
@@ -474,8 +503,10 @@ export default function App() {
             items={['Супервизии по схожим темам по запросу (индивидуально-подгрупповая, 40 мин).']} />
         </div>
         <div className="tdots" role="group" aria-label="Выбор тарифа">
-          {Object.values(TARIFFS).map((t, i) => (
-            <button key={t.title} type="button" aria-label={`Тариф «${t.title}»`} aria-current={slide === i ? 'true' : undefined} onClick={() => goSlide(i)} />
+          {pages.map((card, k) => (
+            <button key={card} type="button"
+              aria-label={pages.length === Object.keys(TARIFFS).length ? `Тариф «${Object.values(TARIFFS)[card].title}»` : `Тарифы, страница ${k + 1} из ${pages.length}`}
+              aria-current={slide === k ? 'true' : undefined} onClick={() => goSlide(k)} />
           ))}
         </div>
       </section>
