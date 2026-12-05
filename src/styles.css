@@ -2362,7 +2362,7 @@ img {
   .tariff {
     /* почти во всю ширину экрана, но не шире 420px: на широком телефоне и в горизонтали
        (481–760px) карточка иначе растягивалась до 673px при тех же мелких текстах */
-    flex: 0 0 min(calc(100% - 72px), 320px);
+    flex: 0 0 min(calc(100% - 72px), 420px);
     scroll-snap-align: center;
     scroll-snap-stop: always;
     filter: drop-shadow(0 10px 14px color-mix(in srgb, var(--tc) 38%, transparent));
@@ -2534,10 +2534,9 @@ img {
   }
 }
 
-/* Смартфон в горизонтальной ориентации и узкое окно 761–1020px — те же две
-   карточки на экран: отдельных правил больше не нужно, планшетный блок выше
-   подходит и для низких окон (карточка может быть выше окна — тексты
-   в cqw сохраняют читаемые пропорции при любой ширине) */
+/* Смартфон в горизонтальной ориентации (низкое окно) — отдельная компоновка
+   карточки «папка слева, текст справа», см. блок «Тарифы: низкое окно» в конце файла.
+   Узкое, но высокое окно 761–1020px остаётся на планшетном блоке выше. */
 
 @media (max-width: 760px) {
   .intro {
@@ -3291,10 +3290,6 @@ img {
     gap: 0;
     margin: 0 0 20px;
   }
-
-  #tariffs {
-    padding-bottom: 50px;
-  }
 }
 
 /* Шапка полного вида (от 851px): логотип, навигация и кнопка «Записаться»
@@ -3678,5 +3673,256 @@ button * {
   .folder.play .bg,
   .folder.play .label {
     animation: none;
+  }
+}
+
+/* ==========================================================================
+   Тарифы: низкое окно (телефон в горизонтальной ориентации, ≤520px по высоте)
+   ==========================================================================
+   Планшетная раскладка масштабирует карточку по ширине: на iPhone в ландшафте
+   (874×402) она получалась ~720px высотой — вдвое выше экрана. Здесь карточка
+   становится горизонтальной (папка слева, текст справа) и по высоте ограничена
+   окном: один тариф помещается целиком под шапкой.
+   Блок стоит в конце файла намеренно: ниже планшетного и телефонного блоков
+   и позднего `@media (max-width: 760px)` с правилами .t-body/.tdots. */
+@media (orientation: landscape) and (max-height: 520px) and (max-width: 1020px) {
+  html {
+    scroll-padding-top: 62px;
+    /* шапка 54px при ширине ≤850px */
+  }
+
+  .tgrid {
+    gap: 14px;
+    margin: 0;
+    padding: 20px 0 50px;
+  }
+
+  .tdots {
+    margin-top: -22px;
+  }
+
+  .tariff {
+    /* высота папки: окно минус шапка, поля слайдера и запас; ширина папки — по
+       пропорции картинки (500×419), поэтому она не обрезается и не искажается */
+    --th: clamp(220px, calc(100vh - 128px), 300px);
+    container-type: normal;
+    display: grid;
+    grid-template-columns: calc(var(--th) * 1.19) minmax(0, 1fr);
+    gap: 12px;
+    flex-basis: calc(100% - 72px);
+    /* ≤760px: поля по 36px, как в портрете */
+    min-height: var(--th);
+  }
+
+  @supports (height: 100dvh) {
+    .tariff {
+      --th: clamp(220px, calc(100dvh - 128px), 300px);
+    }
+  }
+
+  /* Бейдж «Методический инструментарий» — в одну строку над ярлычком папки */
+  .t-badge {
+    top: 0px;
+    max-width: none;
+    padding: 5px 10px;
+    border-radius: 8px;
+    font-size: .75rem;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  /* Папка */
+  .t-head {
+    aspect-ratio: auto;
+  }
+
+  .t-head .bg,
+  .tariff.supervision .t-head .bg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top;
+  }
+
+  .t-name {
+    inset: 12% 6% 4%;
+    font-size: 2rem;
+  }
+
+  .tariff.supervision .t-icon {
+    left: 14px;
+    width: 46px;
+  }
+
+  .tariff.supervision .t-name {
+    inset: 24% 6% 4%;
+    display: flex;
+    width: auto;
+    margin-inline: 0;
+    font-size: 2rem;
+  }
+
+  /* Текст */
+  .t-body {
+    gap: 8px;
+    padding: 14px 18px;
+    border-radius: 22px;
+  }
+
+  .t-intro {
+    font-size: .95rem;
+    line-height: 1.25;
+    text-align: left;
+  }
+
+  .t-list {
+    gap: 3px;
+    font-size: .82rem;
+    line-height: 1.35;
+    text-align: left;
+  }
+
+  .t-list li {
+    gap: 6px;
+  }
+
+  /* Цена и кнопка — в одну строку (в портретном блоке они столбиком) */
+  .t-foot {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px 8px 14px;
+    border-radius: 14px;
+  }
+
+  .t-price {
+    width: auto;
+    font-size: .9rem;
+    text-align: left;
+    white-space: nowrap;
+  }
+
+  .t-price strong {
+    margin-left: 0;
+    font-size: 1.2rem;
+  }
+
+  .t-btn {
+    flex-shrink: 0;
+    width: auto;
+    margin-left: auto;
+    padding: 9px 20px;
+    border-radius: 10px;
+    font-size: .9rem;
+    white-space: nowrap;
+  }
+}
+
+/* 851–1020px: шапка 64px, поля слайдера задаёт .wrap (карточки стартуют от края,
+   следующая выглядывает на 22px) */
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 851px) and (max-width: 1020px) {
+  html {
+    scroll-padding-top: 72px;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 761px) and (max-width: 1020px) {
+  .tariff {
+    flex-basis: calc(100% - 36px);
+  }
+}
+
+/* Узкий ландшафт (≤760px: iPhone SE, небольшие Android): папка уже, текст компактнее,
+   иначе узкая колонка текста переносится по 3–4 строки и карточка не помещается */
+@media (orientation: landscape) and (max-height: 520px) and (max-width: 760px) {
+  .tariff {
+    grid-template-columns: 34% minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .t-head .bg,
+  .tariff.supervision .t-head .bg {
+    object-fit: fill;
+    /* папка у́же своей пропорции — слегка сжимаем, а не обрезаем края */
+  }
+
+  .t-name {
+    font-size: 1.1rem;
+  }
+
+  .tariff.supervision .t-icon {
+    left: 10px;
+    width: 38px;
+  }
+
+  .tariff.supervision .t-name {
+    inset: 24% 4% 4% 52px;
+    font-size: 1rem;
+  }
+
+  .t-body {
+    gap: 6px;
+    padding: 10px 14px;
+    border-radius: 18px;
+  }
+
+  .t-intro {
+    font-size: .88rem;
+  }
+
+  .t-list {
+    gap: 2px;
+    font-size: .78rem;
+    line-height: 1.3;
+  }
+
+  .t-foot {
+    padding: 6px 8px 6px 12px;
+  }
+
+  .t-price strong {
+    font-size: 1.1rem;
+  }
+
+  .t-btn {
+    padding: 8px 14px;
+    font-size: .85rem;
+  }
+}
+
+/* Тарифы: невысокий телефон в портрете (360×640, 375×667, iPhone SE и «Safari с панелями»).
+   Карточка в обычной раскладке ~600px — выше свободного места под шапкой, поэтому
+   сжимаем вертикальные отступы и шапку папки, а слайдер подтягиваем ближе к шапке:
+   тариф помещается на экран целиком (на самых маленьких экранах — по возможности) */
+@media (max-width: 760px) and (orientation: portrait) and (max-height: 720px) {
+  html {
+    scroll-padding-top: 60px;
+    /* шапка 54px; бейдж «Методический…» вылетает над карточкой на 28px, ниже запас в .tgrid */
+  }
+
+  .t-head {
+    aspect-ratio: 2.6 / 1;
+  }
+
+  .t-body {
+    gap: 7px;
+    padding: 12px 16px 14px;
+  }
+
+  .t-list {
+    gap: 3px;
+    line-height: 1.3;
+  }
+
+  .t-foot {
+    gap: 7px;
+    padding: 8px 12px 10px;
+  }
+
+  .t-btn {
+    padding: 9px 16px;
   }
 }
