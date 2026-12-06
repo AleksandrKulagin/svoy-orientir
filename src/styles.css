@@ -1383,6 +1383,10 @@ h2 {
   cursor: wait;
 }
 
+.thanks {
+  padding: 20px;
+}
+
 .thanks h4 {
   margin: 0 0 8px;
   font: 700 1.6rem var(--font-main);
@@ -3666,13 +3670,139 @@ button * {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hint {
+
+  .hint,
+  .ripples {
     display: none;
   }
 
   .folder.play .bg,
   .folder.play .label {
     animation: none;
+  }
+}
+
+/* ==========================================================================
+   Круговая волна «отдачи» нажатия на папку
+   ==========================================================================
+   Из точки нажатия расходятся кольцо с лёгкой заливкой и следом — второе,
+   тоньше и чуть позже (эхо). Работает в двух случаях:
+   — настоящий клик: волна из места клика (React добавляет .ripple с left/top);
+   — подсказка: курсор/палец «нажимает» на папку на 46% цикла hint-move
+     (1.6с × .46 ≈ 0.74с) — волна стартует ровно в этот момент из точки
+     --hx / --hy, где кончик курсора.
+   .ripples лежит поверх картинки, под подписью и обрезан маской по форме папки
+   (картинка .bg как маска), поэтому кольца не вылезают за ярлычок и скругления.
+   Размеры — в cqw от ширины папки (.ripples — контейнер). */
+.ripples {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  container-type: inline-size;
+  -webkit-mask: var(--mask) center / 100% 100% no-repeat;
+  mask: var(--mask) center / 100% 100% no-repeat;
+}
+
+.ripple {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+.ripple-hint {
+  left: var(--hx);
+  top: var(--hy);
+}
+
+.ripple::before,
+.ripple::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 150px;
+  /* запасное значение для браузеров без cqw */
+  width: 52cqw;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0);
+}
+
+/* основное кольцо: светлая заливка, густеющая к краю, и чёткая кромка */
+.ripple::before {
+  background: radial-gradient(circle closest-side, rgba(255, 255, 255, .08), rgba(255, 255, 255, .2) 82%, rgba(255, 255, 255, .36));
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .9), 0 0 8px rgba(255, 255, 255, .3);
+}
+
+/* эхо — тоньше и слабее */
+.ripple::after {
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .7);
+}
+
+/* fill-mode именно forwards, не both: до конца задержки кольцо должно оставаться невидимым
+   (базовое opacity: 0), иначе на точке нажатия висит яркая точка из первого кадра анимации */
+/* настоящий клик: .ripple (не .ripple-hint) существует только сразу после нажатия */
+.ripple:not(.ripple-hint)::before {
+  animation: ripple-ring .65s cubic-bezier(.25, .55, .35, 1) forwards;
+}
+
+.ripple:not(.ripple-hint)::after {
+  animation: ripple-echo .8s cubic-bezier(.25, .55, .35, 1) .12s forwards;
+}
+
+/* подсказка: стартует вместе с «нажатием» курсора (46% от 1.6с) */
+.folder.play .ripple-hint::before {
+  animation: ripple-ring .65s cubic-bezier(.25, .55, .35, 1) .74s forwards;
+}
+
+.folder.play .ripple-hint::after {
+  animation: ripple-echo .8s cubic-bezier(.25, .55, .35, 1) .86s forwards;
+}
+
+/* пока мышь над папкой — курсор подсказки скрыт, и волну тоже не показываем */
+@media (hover: hover) and (pointer: fine) {
+  .folder:hover .ripple-hint {
+    display: none;
+  }
+}
+
+.folder:focus-visible .ripple-hint {
+  display: none;
+}
+
+/* кольцо держит яркость первую половину пути и только потом гаснет —
+   иначе волна «пропадает» раньше, чем её успевает заметить глаз */
+@keyframes ripple-ring {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(.02);
+  }
+
+  55% {
+    opacity: .85;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.5);
+  }
+}
+
+@keyframes ripple-echo {
+  0% {
+    opacity: .85;
+    transform: translate(-50%, -50%) scale(.02);
+  }
+
+  55% {
+    opacity: .6;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.5);
   }
 }
 
