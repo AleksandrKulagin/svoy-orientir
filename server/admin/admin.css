@@ -1,0 +1,202 @@
+/* Админ-панель «Свой ориентир». Без шрифтов и библиотек из интернета — только системные средства. */
+:root {
+  --bg: #f5f1ea;
+  --card: #fff;
+  --ink: #23302d;
+  --muted: #6b7b76;
+  --line: #e4dfd3;
+  --brand: #1a7a6e;
+  --brand-dark: #2d4b46;
+  --danger: #a12a2a;
+  --focus: #1a7a6e;
+  --radius: 14px;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  color: var(--ink);
+  background: var(--bg);
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { min-height: 100vh; }
+[hidden] { display: none !important; }
+h1, h2 { margin: 0; line-height: 1.2; }
+.muted { color: var(--muted); }
+.spacer { flex: 1; }
+
+/* ───── Кнопки и поля ───── */
+.btn, .icon-btn {
+  font: inherit;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 9px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--ink);
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.btn:hover { border-color: #c9c2b2; background: #faf8f3; }
+.btn:disabled { opacity: .5; cursor: default; }
+.btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600; }
+.btn.primary:hover { background: #166b60; }
+.btn.danger { color: var(--danger); border-color: #e3c4c4; }
+.btn.danger:hover { background: #fbefef; }
+.icon-btn { padding: 2px 12px; font-size: 26px; line-height: 1.2; border-color: transparent; background: transparent; color: var(--muted); }
+.icon-btn:hover { background: #f0ece2; color: var(--ink); }
+
+input, select, textarea {
+  font: inherit; color: inherit;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  width: 100%;
+}
+textarea { resize: vertical; }
+:focus-visible { outline: 3px solid color-mix(in srgb, var(--focus) 45%, transparent); outline-offset: 1px; }
+label { display: grid; gap: 6px; font-size: 14px; color: var(--muted); }
+label > input, label > select, label > textarea { color: var(--ink); font-size: 16px; }
+.error { margin: 0; color: var(--danger); font-size: 14px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
+
+/* ───── Вход ───── */
+.login { min-height: 100vh; display: grid; place-items: center; padding: 20px; }
+.login-card { width: min(380px, 100%); padding: 28px; display: grid; gap: 16px; }
+.login-card h1 { font-size: 28px; color: var(--brand-dark); }
+.login-card p { margin: -8px 0 0; }
+.password-field { position: relative; display: block; }
+/* поле вложено в обёртку, поэтому правило «label > input» на него не действует — повторяем нужные свойства */
+.password-field input { padding-right: 48px; font-size: 16px; color: var(--ink); }
+.reveal {
+  position: absolute; top: 50%; right: 5px; transform: translateY(-50%);
+  width: 38px; height: 38px; padding: 0;
+  display: grid; place-items: center;
+  border: 0; border-radius: 9px; background: transparent; color: var(--muted); cursor: pointer;
+  -webkit-tap-highlight-color: transparent; /* без синего прямоугольника при касании на телефоне */
+}
+.reveal:hover { color: var(--ink); background: #f0ece2; }
+.reveal[aria-pressed="true"] { color: var(--brand); }
+.reveal svg { display: block; }
+.back { -webkit-tap-highlight-color: transparent; justify-self: center; color: var(--muted); font-size: 14px; text-decoration: none; padding: 2px 6px; border-radius: 6px; }
+.back:hover { color: var(--brand); text-decoration: underline; text-underline-offset: 3px; }
+
+/* ───── Шапка и страница ───── */
+.top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 24px; background: var(--brand-dark); color: #fff; }
+.brand { display: flex; align-items: baseline; gap: 12px; }
+.brand h1 { font-size: 22px; }
+.brand .muted { color: #b9cdc7; }
+.top-nav { display: flex; align-items: center; gap: 16px; }
+.top-nav .muted { color: #b9cdc7; font-size: 14px; }
+.top .link { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
+.top .btn { background: transparent; color: #fff; border-color: #ffffff55; padding: 6px 14px; }
+.top .btn:hover { background: #ffffff1f; }
+.page { max-width: 1240px; margin: 0 auto; padding: 22px 24px 40px; display: grid; gap: 18px; }
+
+/* ───── Сводка ───── */
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.stat {
+  font: inherit; color: inherit; text-align: left; cursor: pointer;
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 14px 16px; display: grid; gap: 2px;
+}
+.stat:hover { border-color: #c9c2b2; }
+.stat[aria-pressed="true"] { border-color: var(--brand); box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand) 30%, transparent); }
+.stat-n { font-size: 30px; font-weight: 700; line-height: 1.1; }
+.stat-l { font-size: 14px; color: var(--muted); }
+.stat-sub { font-size: 12px; color: var(--muted); }
+.stat.attention .stat-n { color: #b45309; }
+
+/* ───── Панель поиска ───── */
+.toolbar { display: grid; grid-template-columns: minmax(220px, 1fr) 170px 230px auto auto; gap: 10px; align-items: center; }
+
+/* ───── Таблица ───── */
+.table-card { overflow: hidden; }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-size: 13px; font-weight: 600; color: var(--muted); padding: 11px 14px; background: #faf8f3; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { padding: 11px 14px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+tbody tr:last-child td { border-bottom: 0; }
+tbody tr { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+tbody tr:active { background: #f3efe5; }
+tbody tr:hover { background: #fcfbf7; }
+tbody tr.is-new td:first-child { box-shadow: inset 4px 0 0 #d97706; }
+td.num { color: var(--muted); font-variant-numeric: tabular-nums; }
+td.date { white-space: nowrap; font-size: 14px; }
+td.name { font-weight: 600; }
+td .contact { color: var(--brand); text-decoration: none; word-break: break-word; }
+td .contact:hover { text-decoration: underline; }
+td.note { color: var(--muted); font-size: 14px; max-width: 240px; }
+.clip { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
+.tariff-chip { display: inline-block; padding: 2px 10px; border-radius: 999px; background: #eef3f1; color: var(--brand-dark); font-size: 13px; }
+.empty { padding: 40px 20px; text-align: center; margin: 0; }
+
+.status-select { width: auto; padding: 5px 28px 5px 10px; border-radius: 999px; font-size: 14px; font-weight: 600; border-color: transparent; cursor: pointer; }
+.s-new { background: #fef3c7; color: #92400e; }
+.s-in_progress { background: #dbeafe; color: #1e40af; }
+.s-done { background: #dcfce7; color: #166534; }
+.s-canceled { background: #e7e5e4; color: #57534e; }
+
+.pager { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.pager-buttons { display: flex; gap: 8px; }
+
+/* ───── Карточка заявки ───── */
+dialog { border: 0; padding: 0; border-radius: 18px; width: min(560px, calc(100vw - 24px)); max-height: calc(100vh - 24px); color: var(--ink); background: var(--card); box-shadow: 0 20px 60px #0004; }
+dialog::backdrop { background: #1c2a27a6; }
+.detail { padding: 22px; display: grid; gap: 14px; }
+.detail-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.detail-head h2 { font-size: 22px; color: var(--brand-dark); }
+.fields { margin: 0; display: grid; gap: 10px; padding: 14px; background: #faf8f3; border-radius: 12px; }
+.fields > div { display: grid; grid-template-columns: 120px 1fr; gap: 10px; }
+.fields dt { color: var(--muted); font-size: 14px; }
+.fields dd { margin: 0; word-break: break-word; white-space: pre-wrap; }
+.fields a { color: var(--brand); }
+.detail-actions { display: flex; align-items: center; gap: 10px; }
+.confirm { padding: 14px; border: 1px solid #e3c4c4; background: #fdf6f6; border-radius: 12px; display: flex; flex-wrap: wrap; gap: 10px; }
+.confirm p { margin: 0 0 4px; flex-basis: 100%; font-size: 14px; }
+
+/* ───── Уведомление ───── */
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--brand-dark); color: #fff; padding: 11px 20px; border-radius: 999px; box-shadow: 0 8px 30px #0003; z-index: 10; max-width: calc(100vw - 32px); }
+.toast.bad { background: var(--danger); }
+
+/* ───── Планшет и телефон ───── */
+@media (max-width: 900px) {
+  .toolbar { grid-template-columns: 1fr 1fr; }
+  .toolbar #q { grid-column: 1 / -1; }
+  .top { padding: 12px 16px; }
+  .page { padding: 16px 14px 32px; }
+}
+@media (max-width: 720px) {
+  .brand .muted, #whoami { display: none; }
+
+  /* сводка — одна строка с прокруткой вбок, а не полэкрана карточек */
+  .stats { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-inline: 14px; margin: 0 -14px; padding: 2px 14px 6px; scrollbar-width: none; }
+  .stats::-webkit-scrollbar { display: none; }
+  .stat { flex: 0 0 auto; min-width: 104px; padding: 10px 14px; scroll-snap-align: start; }
+  .stat-n { font-size: 24px; }
+  .stat-sub { display: none; }
+
+  /* строки таблицы превращаются в карточки: сверху «№ и дата», затем имя, контакт, тариф, статус, заметка */
+  thead { position: absolute; left: -9999px; }
+  table, tbody { display: block; }
+  tbody tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 12px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+  tbody tr:last-child { border-bottom: 0; }
+  tbody tr.is-new { box-shadow: inset 4px 0 0 #d97706; }
+  tbody tr.is-new td:first-child { box-shadow: none; }
+  td { display: flex; gap: 10px; align-items: baseline; width: 100%; padding: 0; border: 0; }
+  td::before { content: attr(data-label); flex: 0 0 64px; font-size: 12px; color: var(--muted); }
+  td.num { width: auto; gap: 4px; font-size: 13px; }
+  td.num::before { content: "№"; flex: none; }
+  td.date { width: auto; margin-left: auto; }
+  td.date::before, td.name::before { display: none; }
+  td.name { margin-top: 2px; font-size: 17px; }
+  td.note { max-width: none; }
+  td.note:empty { display: none; }
+
+  .fields > div { grid-template-columns: 1fr; gap: 2px; }
+  .detail { padding: 18px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .btn, .stat { transition: background .15s, border-color .15s, box-shadow .15s; }
+}

@@ -7,4 +7,4 @@ const base = process.env.GITHUB_PAGES === 'true' && repository && !repository.en
     ? `/${repository}/`
     : '/'
 
-export default defineConfig({ base, plugins: [react(), videos()], server: { open: true } })
+export default defineConfig({ base, plugins: [react(), videos()], server: { open: true, proxy: { '/api': 'http://localhost:3000' } } })
