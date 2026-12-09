@@ -85,7 +85,7 @@ function showLogin(message) {
   const err = $('#login-error')
   err.hidden = !message
   err.textContent = message || ''
-  document.title = 'Вход — Свой ориентир'
+  document.title = 'Вход — Панель администратора'
   if (message) { pwInput.focus(); pwInput.select() } // не вошли: пароль под рукой, чтобы поправить
   else { setPasswordVisible(false); $('#login-form [name=user]').focus() } // вышли или сессия истекла: показанный пароль снова скрыт
 }
@@ -167,7 +167,7 @@ function render() {
   renderPager()
   $('#csv').href = `/api/admin/applications.csv${queryString()}`
   const n = state.stats?.byStatus.new || 0
-  document.title = `${n ? `(${n}) ` : ''}Заявки — Свой ориентир`
+  document.title = `${n ? `(${n}) ` : ''}Панель администратора — Свой ориентир`
 }
 
 function buildFilters() {

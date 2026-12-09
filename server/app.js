@@ -230,7 +230,7 @@ export function createApp(config, { fetchImpl } = {}) {
       ].join('\n'))
     }
     // у панели свои, строгие правила: только свои скрипты и стили, никаких встроенных — чужой код на странице не выполнится
-    res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+    res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
     res.setHeader('Referrer-Policy', 'no-referrer')
     res.setHeader('X-Robots-Tag', 'noindex, nofollow')
     const rest = pathname.slice('/admin'.length)

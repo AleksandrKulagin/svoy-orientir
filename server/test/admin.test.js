@@ -334,6 +334,7 @@ test('/admin отдаёт панель со строгой политикой б
     const csp = r.headers['content-security-policy']
     assert.match(csp, /script-src 'self'/)
     assert.match(csp, /frame-ancestors 'none'/)
+    assert.match(csp, /font-src 'self'/, 'шрифт сайта берётся со своего адреса')
     assert.ok(!/unsafe-inline|unsafe-eval|https?:/.test(csp), 'никаких встроенных скриптов и чужих адресов')
     assert.ok(r.body.toString().includes('id="login-form"'))
   }
@@ -408,7 +409,7 @@ test('файл заявок, записанный прошлой версией 
 
 // ───────── форма входа ─────────
 
-test('форма входа: «показать пароль» не отправляет форму и доступна с клавиатуры; есть ссылка на сайт', () => {
+test('форма входа: «показать пароль» не отправляет форму и доступна с клавиатуры; кнопка возврата на сайт — сверху', () => {
   const html = fs.readFileSync(path.join(ROOT, 'server/admin/index.html'), 'utf8')
   const tag = (re) => html.match(re)?.[0] || ''
 
@@ -423,11 +424,37 @@ test('форма входа: «показать пароль» не отправ
   assert.match(input, /type="password"/, 'пароль по умолчанию скрыт')
   assert.match(input, /autocomplete="current-password"/, 'менеджеры паролей продолжают работать')
 
-  const back = tag(/<a[^>]*class="back"[^>]*>/)
+  const back = tag(/<a[^>]*class="back-btn"[^>]*>/)
   assert.match(back, /href="\/"/, 'ссылка ведёт на главную страницу сайта')
   assert.ok(!/target="_blank"/.test(back), 'возврат — в этой же вкладке')
-  assert.match(html, /Вернуться на сайт/)
+  assert.match(html, /<span>Вернуться на сайт<\/span>/)
+  assert.ok(html.indexOf('class="back-btn"') < html.indexOf('id="login-form"'), 'кнопка возврата стоит над формой, а не под ней')
+  assert.ok(html.indexOf('class="back-btn"') > html.indexOf('id="login"') && html.indexOf('class="back-btn"') < html.indexOf('<h1>'), 'и она самая первая на странице входа')
+})
 
-  const form = html.slice(html.indexOf('id="login-form"'), html.indexOf('</form>'))
-  assert.ok(form.includes('id="toggle-password"') && form.includes('class="back"'), 'обе вещи находятся внутри формы входа')
+test('заголовок и описание: «Панель администратора», а не «Заявки»', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'server/admin/index.html'), 'utf8')
+  const js = fs.readFileSync(path.join(ROOT, 'server/admin/admin.js'), 'utf8')
+  assert.match(html, /<title>Панель администратора — Свой ориентир<\/title>/)
+  assert.equal([...html.matchAll(/<h1[^>]*>([^<]*)<\/h1>/g)].map((m) => m[1]).join('|'), 'Панель администратора|Панель администратора', 'и на форме входа, и в шапке панели')
+  assert.ok(!/<h1[^>]*>\s*Заявки\s*<\/h1>/.test(html), 'прежнего заголовка «Заявки» больше нет')
+  assert.match(html, /class="eyebrow">«Свой ориентир»</, 'название проекта осталось плашкой над заголовком')
+  const lead = html.match(/<p class="lead">([^<]+)<\/p>/)?.[1] || ''
+  assert.ok(lead.length > 40 && lead.length < 140, `описание должно быть коротким, но осмысленным (${lead.length} символов)`)
+  assert.ok(/заявк/i.test(lead) && /статус/i.test(lead) && /Excel/.test(lead), 'описание говорит, что здесь можно делать')
+  assert.ok(!/панель управления/i.test(lead), 'старая формулировка убрана')
+  // названия вкладок в скрипте
+  assert.match(js, /document\.title = 'Вход — Панель администратора'/)
+  assert.match(js, /Панель администратора — Свой ориентир`/)
+  assert.ok(!/Заявки — Свой ориентир/.test(js))
+})
+
+test('оформление панели: шрифт сайта существует в public/, ничего не грузится из интернета', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'server/admin/admin.css'), 'utf8')
+  const fonts = [...css.matchAll(/url\(['"]?(\/[^'")]+)['"]?\)/g)].map((m) => m[1])
+  assert.ok(fonts.length >= 1, 'шрифт подключён')
+  for (const f of fonts) assert.ok(fs.existsSync(path.join(ROOT, 'public', f)), `${f} не найден в public/ — после «npm run build» он окажется в dist и будет отдан сервером`)
+  assert.ok(!/@import|https?:\/\//.test(css), 'в стилях панели нет обращений к чужим сайтам (их всё равно заблокирует политика безопасности)')
+  assert.match(css, /font-family: 'Tilda Sans VF', system-ui/, 'при отсутствии шрифта — запасной системный')
+  assert.match(css, /--mint: #e1f0eb/i, 'палитра сайта')
 })
