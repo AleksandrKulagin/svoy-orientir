@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { ROOT } from '../config.js'
 import { createStore, matches } from '../store.js'
-import { startApp, tmpDir, formBody, postJson, basic, raw, mockServer, waitFor } from './helpers.js'
+import { startApp, tmpDir, formBody, postJson, basic, raw, mockServer, waitFor, legacyApplication } from './helpers.js'
 
 const PW = 'пароль-для-теста'
 const env = (more = {}) => ({ ADMIN_PASSWORD: PW, ...more })
@@ -27,9 +27,9 @@ const call = (s, me, method, p, body, extra = {}) => fetch(s.url + p, {
 })
 
 async function seed(s) {
-  await postJson(s.url, formBody({ name: 'Анна Иванова', contact: '+7 (916) 123-45-67', comment: 'Звонить после 18:00', tariff: 'full' }))
+  await postJson(s.url, formBody({ name: 'Анна Иванова', contact: 'anna.ivanova@mail.ru', comment: 'Писать после 18:00', tariff: 'full' }))
   await postJson(s.url, formBody({ name: 'Пётр', contact: 'petr@example.com', tariff: 'intro', price: 0 }))
-  await postJson(s.url, formBody({ name: 'Мария', contact: '8 495 765 43 21', tariff: 'supervision' }))
+  await postJson(s.url, formBody({ name: 'Мария', contact: 'maria@yandex.ru', tariff: 'supervision' }))
 }
 
 // ───────── вход и сессии ─────────
@@ -126,7 +126,7 @@ test('открытие страницы без входа не расходуе�
 
 // ───────── список, поиск, фильтры ─────────
 
-test('список в панели: поиск по имени, телефону (с любыми скобками и дефисами), e-mail, номеру; фильтры', async (t) => {
+test('список в панели: поиск по имени, e-mail, комментарию, номеру; фильтры', async (t) => {
   const s = await open(); t.after(() => s.close())
   await seed(s)
   const me = await loginAs(s)
@@ -135,10 +135,9 @@ test('список в панели: поиск по имени, телефону
   assert.deepEqual(await names(''), ['Мария', 'Пётр', 'Анна Иванова'], 'новые сверху')
   assert.deepEqual(await names('?q=анна'), ['Анна Иванова'], 'регистр не важен')
   assert.deepEqual(await names('?q=' + encodeURIComponent('ПЁТР')), ['Пётр'])
-  assert.deepEqual(await names('?q=9161234567'), ['Анна Иванова'], 'телефон по цифрам')
-  assert.deepEqual(await names('?q=' + encodeURIComponent('+7 916 123')), ['Анна Иванова'])
-  assert.deepEqual(await names('?q=' + encodeURIComponent('495-765')), ['Мария'])
-  assert.deepEqual(await names('?q=example.com'), ['Пётр'])
+  assert.deepEqual(await names('?q=anna.ivanova@'), ['Анна Иванова'], 'по началу адреса')
+  assert.deepEqual(await names('?q=example.com'), ['Пётр'], 'по домену')
+  assert.deepEqual(await names('?q=YANDEX'), ['Мария'])
   assert.deepEqual(await names('?q=' + encodeURIComponent('после 18')), ['Анна Иванова'], 'по комментарию')
   assert.deepEqual(await names('?q=%232'), ['Пётр'], '#2 — по номеру заявки')
   assert.deepEqual(await names('?tariff=supervision'), ['Мария'])
@@ -150,6 +149,20 @@ test('список в панели: поиск по имени, телефону
   const page = await (await call(s, me, 'GET', '/api/admin/applications?limit=2&offset=1')).json()
   assert.equal(page.total, 3)
   assert.deepEqual(page.items.map((i) => i.id), [2, 1])
+})
+
+test('старые заявки с телефоном по-прежнему находятся по цифрам, с любыми скобками и дефисами', async (t) => {
+  const s = await open(); t.after(() => s.close())
+  await seed(s)
+  await legacyApplication(s.app.store, { name: 'Анна (телефон)', contact: '+7 (916) 123-45-67' })
+  await legacyApplication(s.app.store, { name: 'Мария (телефон)', contact: '8 495 765 43 21' })
+  const me = await loginAs(s)
+  const names = async (qs) => (await (await call(s, me, 'GET', '/api/admin/applications' + qs)).json()).items.map((i) => i.name)
+  assert.deepEqual(await names('?q=9161234567'), ['Анна (телефон)'])
+  assert.deepEqual(await names('?q=' + encodeURIComponent('+7 916 123')), ['Анна (телефон)'])
+  assert.deepEqual(await names('?q=' + encodeURIComponent('495-765')), ['Мария (телефон)'])
+  const first = (await (await call(s, me, 'GET', '/api/admin/applications?q=9161234567')).json()).items[0]
+  assert.equal(first.contact, '+7 (916) 123-45-67', 'телефон из старой заявки показывается как есть')
 })
 
 test('поиск: буквы в запросе не превращаются в «поиск по цифрам»', () => {
@@ -272,7 +285,7 @@ test('удаление стирает заявку с диска целиком 
   const del = await call(s, me, 'DELETE', '/api/admin/applications/1')
   assert.equal(del.status, 200)
   const disk = fs.readFileSync(s.app.store.file, 'utf8')
-  for (const gone of ['Анна', 'Секретная-заметка', '916', 'Звонить после 18:00']) assert.ok(!disk.includes(gone), `на диске осталось «${gone}»`)
+  for (const gone of ['Анна', 'Секретная-заметка', 'anna.ivanova@mail.ru', 'Писать после 18:00']) assert.ok(!disk.includes(gone), `на диске осталось «${gone}»`)
   assert.ok(disk.includes('Пётр') && disk.includes('Мария'), 'остальные заявки на месте')
   assert.equal((await call(s, me, 'DELETE', '/api/admin/applications/1')).status, 404, 'повторное удаление')
   assert.equal(fs.existsSync(s.app.store.file + '.tmp'), false, 'временный файл не остаётся')

@@ -40,7 +40,7 @@ export function raw(url, { method = 'GET', path: p, headers = {}, body } = {}) {
 }
 
 // Заявка ровно в том виде, в каком её шлёт EnrollDialog.jsx: поля формы + tariff (название) и price.
-export const formBody = (over = {}) => ({ name: 'Анна', contact: '+7 (495) 123-45-67', comment: '', consent: 'on', tariff: 'Полный ориентир', price: 799, ...over })
+export const formBody = (over = {}) => ({ name: 'Анна', contact: 'anna@example.com', comment: '', consent: 'on', tariff: 'Полный ориентир', price: 799, ...over })
 
 export const postJson = (base, body, headers = {}) => fetch(`${base}/api/enroll`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) })
 
@@ -68,3 +68,9 @@ export async function mockServer(status = 200) {
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok))
   return { calls, url: `http://127.0.0.1:${server.address().port}`, close: () => new Promise((ok) => { server.closeAllConnections?.(); server.close(ok) }) }
 }
+
+// Заявка «из прошлой версии»: тогда в контакт можно было писать и телефон. Кладём её в хранилище напрямую, в обход проверки.
+export const legacyApplication = (store, over = {}) => store.add({
+  createdAt: new Date().toISOString(), name: 'Старая заявка', contact: '+7 (495) 123-45-67', comment: '',
+  tariff: { key: 'full', title: 'Полный ориентир' }, price: 799, consent: true, consentAt: new Date().toISOString(), ...over,
+})

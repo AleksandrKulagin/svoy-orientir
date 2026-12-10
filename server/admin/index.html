@@ -1,236 +1,131 @@
 <!doctype html>
 <html lang="ru">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="robots" content="noindex, nofollow" />
-    <meta name="color-scheme" content="light" />
-    <title>Панель администратора — Свой ориентир</title>
-    <link rel="stylesheet" href="/admin/admin.css" />
-    <script src="/admin/admin.js" defer></script>
-  </head>
-  <body>
-    <!-- Вход -->
-    <main id="login" class="login" hidden>
-      <div class="login-col">
-        <a class="back-btn" href="/">
-          <svg
-            viewBox="0 0 24 24"
-            width="18"
-            height="18"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2.2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-            focusable="false"
-          >
-            <path d="M19 12H5M11 5l-7 7 7 7" />
-          </svg>
-          <span>Вернуться на сайт</span>
-        </a>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="color-scheme" content="light">
+  <title>Панель администратора — Свой ориентир</title>
+  <link rel="stylesheet" href="/admin/admin.css">
+  <script src="/admin/admin.js" defer></script>
+</head>
+<body>
 
-        <form id="login-form" class="card login-card" autocomplete="on">
-          <span class="eyebrow">Сезонный трек «Свой ориентир»</span>
-          <h1>Панель администратора</h1>
-          <p class="lead">
-            Войдите, чтобы смотреть заявки с сайта, менять их статус и скачивать
-            список в Excel.
-          </p>
-          <label
-            >Логин
-            <input
-              name="user"
-              autocomplete="username"
-              autocapitalize="none"
-              spellcheck="false"
-              required
-              autofocus
-            />
-          </label>
-          <label
-            >Пароль
-            <span class="password-field">
-              <input
-                name="password"
-                type="password"
-                autocomplete="current-password"
-                autocapitalize="none"
-                autocorrect="off"
-                spellcheck="false"
-                required
-              />
-              <button
-                id="toggle-password"
-                class="reveal"
-                type="button"
-                aria-label="Показать пароль"
-                aria-pressed="false"
-                title="Показать пароль"
-              >
-                <svg
-                  class="eye"
-                  viewBox="0 0 24 24"
-                  width="22"
-                  height="22"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                  focusable="false"
-                >
-                  <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
-                  <circle cx="12" cy="12" r="3" />
-                </svg>
-                <svg
-                  class="eye-off"
-                  viewBox="0 0 24 24"
-                  width="22"
-                  height="22"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                  focusable="false"
-                  hidden
-                >
-                  <path
-                    d="M9.9 5.2A10.4 10.4 0 0 1 12 5c6.4 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.1M6.6 6.6A17.4 17.4 0 0 0 2 12s3.6 7 10 7a9.9 9.9 0 0 0 4.4-1"
-                  />
-                  <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" />
-                  <path d="M3 3l18 18" />
-                </svg>
-              </button>
-            </span>
-          </label>
-          <p id="login-error" class="error" role="alert" hidden></p>
-          <button class="btn primary" type="submit">Войти</button>
-        </form>
-      </div>
-    </main>
+  <!-- Вход -->
+  <main id="login" class="login" hidden>
+    <div class="login-col">
+      <a class="back-btn" href="/">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5M11 5l-7 7 7 7"/></svg>
+        <span>Вернуться на сайт</span>
+      </a>
 
-    <!-- Панель -->
-    <div id="app" hidden>
-      <header class="top">
-        <div class="brand">
-          <h1>Панель администратора</h1>
-          <span class="muted">«Свой ориентир»</span>
-        </div>
-        <nav class="top-nav">
-          <a class="link" href="/" target="_blank" rel="noopener"
-            ><span class="long">Открыть сайт</span
-            ><span class="short">На сайт</span></a
-          >
-          <span id="whoami" class="muted"></span>
-          <button id="logout" class="btn" type="button">Выйти</button>
-        </nav>
-      </header>
-
-      <main class="page">
-        <section id="stats" class="stats" aria-label="Сводка"></section>
-
-        <section class="toolbar" aria-label="Поиск и фильтры">
-          <input
-            id="q"
-            type="search"
-            placeholder="Поиск: имя, телефон, № заявки"
-            aria-label="Поиск"
-            maxlength="200"
-          />
-          <select id="f-status" aria-label="Статус"></select>
-          <select id="f-tariff" aria-label="Тариф"></select>
-          <button id="refresh" class="btn" type="button">Обновить</button>
-          <a id="csv" class="btn" href="/api/admin/applications.csv" download
-            >Скачать CSV</a
-          >
-        </section>
-
-        <section class="card table-card">
-          <table id="table">
-            <thead>
-              <tr>
-                <th scope="col">№</th>
-                <th scope="col">Дата</th>
-                <th scope="col">Имя</th>
-                <th scope="col">Контакт</th>
-                <th scope="col">Тариф</th>
-                <th scope="col">Статус</th>
-                <th scope="col">Заметка</th>
-              </tr>
-            </thead>
-            <tbody id="rows"></tbody>
-          </table>
-          <p id="empty" class="empty muted" hidden></p>
-        </section>
-
-        <footer class="pager">
-          <span id="range" class="muted"></span>
-          <span class="pager-buttons">
-            <button id="prev" class="btn" type="button">← Назад</button>
-            <button id="next" class="btn" type="button">Вперёд →</button>
-          </span>
-        </footer>
-      </main>
-    </div>
-
-    <!-- Карточка заявки -->
-    <dialog id="detail" aria-labelledby="d-title">
-      <form id="detail-form" class="detail">
-        <div class="detail-head">
-          <h2 id="d-title"></h2>
-          <button
-            id="d-close"
-            class="icon-btn"
-            type="button"
-            aria-label="Закрыть"
-          >
-            ×
+      <form id="login-form" class="card login-card" autocomplete="on">
+        <span class="eyebrow">«Свой ориентир»</span>
+        <h1>Панель администратора</h1>
+        <p class="lead">Войдите, чтобы смотреть заявки с сайта, менять их статус и скачивать список в Excel.</p>
+      <label>Логин
+        <input name="user" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus>
+      </label>
+      <label>Пароль
+        <span class="password-field">
+          <input name="password" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+          <button id="toggle-password" class="reveal" type="button" aria-label="Показать пароль" aria-pressed="false" title="Показать пароль">
+            <svg class="eye" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>
+            </svg>
+            <svg class="eye-off" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" hidden>
+              <path d="M9.9 5.2A10.4 10.4 0 0 1 12 5c6.4 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.1M6.6 6.6A17.4 17.4 0 0 0 2 12s3.6 7 10 7a9.9 9.9 0 0 0 4.4-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="M3 3l18 18"/>
+            </svg>
           </button>
-        </div>
-        <dl id="d-fields" class="fields"></dl>
-        <label
-          >Статус
-          <select id="d-status" name="status"></select>
-        </label>
-        <label
-          >Заметка (видна только вам)
-          <textarea
-            id="d-note"
-            name="note"
-            rows="4"
-            maxlength="2000"
-            placeholder="Например: созвонились, ждём оплату"
-          ></textarea>
-        </label>
-        <p id="d-error" class="error" role="alert" hidden></p>
-        <div class="detail-actions">
-          <button id="d-save" class="btn primary" type="submit">
-            Сохранить
-          </button>
-          <span class="spacer"></span>
-          <button id="d-delete" class="btn danger" type="button">
-            Удалить заявку…
-          </button>
-        </div>
-        <div id="d-confirm" class="confirm" hidden>
-          <p>
-            Заявка №<span id="d-confirm-id"></span> будет удалена
-            <strong>безвозвратно</strong> вместе с контактами и заметкой. Это
-            нужно, например, если человек просит удалить его данные.
-          </p>
-          <button id="d-delete-yes" class="btn danger" type="button">
-            Да, удалить насовсем
-          </button>
-          <button id="d-delete-no" class="btn" type="button">Отмена</button>
-        </div>
+        </span>
+      </label>
+        <p id="login-error" class="error" role="alert" hidden></p>
+        <button class="btn primary" type="submit">Войти</button>
       </form>
-    </dialog>
+    </div>
+  </main>
 
-    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-  </body>
+  <!-- Панель -->
+  <div id="app" hidden>
+    <header class="top">
+      <div class="brand">
+        <h1>Панель администратора</h1>
+        <span class="muted">«Свой ориентир»</span>
+      </div>
+      <nav class="top-nav">
+        <a class="link" href="/" target="_blank" rel="noopener"><span class="long">Открыть сайт</span><span class="short">На сайт</span></a>
+        <span id="whoami" class="muted"></span>
+        <button id="logout" class="btn" type="button">Выйти</button>
+      </nav>
+    </header>
+
+    <main class="page">
+      <section id="stats" class="stats" aria-label="Сводка"></section>
+
+      <section class="toolbar" aria-label="Поиск и фильтры">
+        <input id="q" type="search" placeholder="Поиск: имя, e-mail, № заявки" aria-label="Поиск" maxlength="200">
+        <select id="f-status" aria-label="Статус"></select>
+        <select id="f-tariff" aria-label="Тариф"></select>
+        <button id="refresh" class="btn" type="button">Обновить</button>
+        <a id="csv" class="btn" href="/api/admin/applications.csv" download>Скачать CSV</a>
+      </section>
+
+      <section class="card table-card">
+        <table id="table">
+          <thead>
+            <tr>
+              <th scope="col">№</th>
+              <th scope="col">Дата</th>
+              <th scope="col">Имя</th>
+              <th scope="col">Контакт</th>
+              <th scope="col">Тариф</th>
+              <th scope="col">Статус</th>
+              <th scope="col">Заметка</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <p id="empty" class="empty muted" hidden></p>
+      </section>
+
+      <footer class="pager">
+        <span id="range" class="muted"></span>
+        <span class="pager-buttons">
+          <button id="prev" class="btn" type="button">← Назад</button>
+          <button id="next" class="btn" type="button">Вперёд →</button>
+        </span>
+      </footer>
+    </main>
+  </div>
+
+  <!-- Карточка заявки -->
+  <dialog id="detail" aria-labelledby="d-title">
+    <form id="detail-form" class="detail">
+      <div class="detail-head">
+        <h2 id="d-title"></h2>
+        <button id="d-close" class="icon-btn" type="button" aria-label="Закрыть">×</button>
+      </div>
+      <dl id="d-fields" class="fields"></dl>
+      <label>Статус
+        <select id="d-status" name="status"></select>
+      </label>
+      <label>Заметка (видна только вам)
+        <textarea id="d-note" name="note" rows="4" maxlength="2000" placeholder="Например: созвонились, ждём оплату"></textarea>
+      </label>
+      <p id="d-error" class="error" role="alert" hidden></p>
+      <div class="detail-actions">
+        <button id="d-save" class="btn primary" type="submit">Сохранить</button>
+        <span class="spacer"></span>
+        <button id="d-delete" class="btn danger" type="button">Удалить заявку…</button>
+      </div>
+      <div id="d-confirm" class="confirm" hidden>
+        <p>Заявка №<span id="d-confirm-id"></span> будет удалена <strong>безвозвратно</strong> вместе с контактами и заметкой. Это нужно, например, если человек просит удалить его данные.</p>
+        <button id="d-delete-yes" class="btn danger" type="button">Да, удалить насовсем</button>
+        <button id="d-delete-no" class="btn" type="button">Отмена</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+</body>
 </html>

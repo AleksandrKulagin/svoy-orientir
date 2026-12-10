@@ -7,10 +7,10 @@ import http from 'node:http'
 import { ROOT } from '../config.js'
 import { parseEnv } from '../env.js'
 import { TARIFFS, findTariff } from '../tariffs.js'
-import { validateEnrollment, isContact } from '../validate.js'
+import { validateEnrollment } from '../validate.js'
 import { csvCell, toCsv } from '../app.js'
 import { createStore } from '../store.js'
-import { startApp, tmpDir, formBody, postJson, basic, waitFor, mockServer, raw } from './helpers.js'
+import { startApp, tmpDir, formBody, postJson, basic, waitFor, mockServer, raw, legacyApplication } from './helpers.js'
 
 // ───────── соответствие тарифов сайту ─────────
 
@@ -33,11 +33,6 @@ test('тариф находится по ключу и по названию (р
 })
 
 // ───────── проверка данных ─────────
-
-test('контакт: e-mail и телефон допустимы, мусор — нет', () => {
-  for (const ok of ['a@b.ru', 'anna.k+tag@mail.example.com', '+7 (495) 123-45-67', '8 495 123 45 67', '89161234567', '+380 44 123 45 67']) assert.ok(isContact(ok), ok)
-  for (const bad of ['123', 'привет', 'a@b', '@b.ru', '+7 (495)', '1234567890123456789', '12-34-56']) assert.ok(!isContact(bad), bad)
-})
 
 test('валидация: очищает пробелы и управляющие символы, собирает все ошибки сразу', () => {
   const ok = validateEnrollment(formBody({ name: '  Анна\u0000   Иванова\n', comment: 'Строка 1\r\nСтрока 2\u0007' }))
@@ -210,7 +205,7 @@ test('админка: перебор пароля блокируется даж�
 test('CSV: BOM, разделитель «;», защита от формул, телефоны с «+» не портятся', async (t) => {
   const s = await startApp({ env: { ADMIN_PASSWORD: 'pw' }, tweak: (c) => { c.enrollLimit.max = 100 } }); t.after(() => s.close())
   await postJson(s.url, formBody({ name: '=HYPERLINK("http://evil","клик")', contact: 'a@b.ru', comment: 'Строка 1\nСтрока 2; с "кавычками"' }))
-  await postJson(s.url, formBody({ name: 'Мария', contact: '+7 (495) 123-45-67' }))
+  await legacyApplication(s.app.store, { name: 'Мария', contact: '+7 (495) 123-45-67' }) // телефон из прошлой версии
   const res = await raw(s.url, { path: '/api/admin/applications.csv', headers: basic('admin', 'pw') })
   assert.equal(res.status, 200)
   assert.match(res.headers['content-type'], /text\/csv/)

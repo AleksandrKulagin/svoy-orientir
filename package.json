@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "start": "node server/index.js",
     "server": "node --watch server/index.js",
-    "test": "node --test server/test/server.test.js server/test/static.test.js server/test/admin.test.js server/test/env.test.js"
+    "test": "node --test server/test/server.test.js server/test/static.test.js server/test/admin.test.js server/test/env.test.js server/test/email.test.js"
   },
   "dependencies": { "react": "^18.3.1", "react-dom": "^18.3.1" },
   "devDependencies": { "@vitejs/plugin-react": "^4.3.4", "vite": "^5.4.11" }

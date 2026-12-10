@@ -109,6 +109,7 @@ const freePort = () => new Promise((ok) => { const s = net.createServer().listen
 async function boot(files, { wait = 1500, after } = {}) {
   const root = tmpDir()
   fs.cpSync(path.join(ROOT, 'server'), path.join(root, 'server'), { recursive: true })
+  fs.cpSync(path.join(ROOT, 'shared'), path.join(root, 'shared'), { recursive: true }) // общий код с сайтом (проверка e-mail)
   fs.copyFileSync(path.join(ROOT, 'package.json'), path.join(root, 'package.json'))
   for (const [name, content] of Object.entries(files)) fs.writeFileSync(path.join(root, name), content)
   const port = await freePort()

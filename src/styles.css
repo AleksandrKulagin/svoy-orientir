@@ -1269,6 +1269,62 @@ h2 {
   font-size: .9rem;
 }
 
+/* Ошибки полей формы: красная обводка у поля и сообщение под ним (с значком «!», чтобы смысл не держался только на цвете) */
+.field {
+  display: grid;
+  gap: 6px;
+}
+
+.field-error {
+  margin: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  color: #b3261e;
+  font-size: .85rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.field-error::before {
+  content: "!";
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+  border-radius: 50%;
+  background: #b3261e;
+  color: #fff;
+  font-size: .7rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+/* Селектор нарочно повторяет :not(...) базового правила полей — иначе его специфичность выше и рамка остаётся серой */
+.form input:not([type="checkbox"]):not([type="radio"])[aria-invalid="true"],
+.form input:not([type="checkbox"]):not([type="radio"])[aria-invalid="true"]:focus,
+.form textarea[aria-invalid="true"],
+.form textarea[aria-invalid="true"]:focus {
+  border-color: #b3261e;
+  box-shadow: 0 0 0 3px rgba(179, 38, 30, .18);
+}
+
+.form input[type="checkbox"][aria-invalid="true"] {
+  outline: 2px solid #b3261e;
+  outline-offset: 2px;
+}
+
+/* Firefox сам подсвечивает «неверные» type="email" красным — нашу подсветку он не должен подменять */
+.form input:-moz-ui-invalid:not([aria-invalid="true"]) {
+  box-shadow: none;
+}
+
+.thanks-email {
+  overflow-wrap: anywhere;
+}
+
 /* Выбор тарифа в окне записи */
 .tariff-picker {
   margin: 0;

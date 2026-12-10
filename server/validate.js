@@ -1,21 +1,15 @@
 // Проверка и очистка данных заявки. Возвращает { ok, value } либо { ok: false, errors: { поле: 'сообщение' } }.
 import { findTariff } from './tariffs.js'
+import { explainEmail } from '../shared/email.js'
 
-export const LIMITS = { name: 100, contact: 120, comment: 2000 }
+export const LIMITS = { name: 100, comment: 2000 }
 
 const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g // всё управляющее, кроме \t и \n
 const oneLine = (s) => s.normalize('NFC').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim()
 const multiLine = (s) => s.normalize('NFC').replace(/\r\n?/g, '\n').replace(CONTROL, '').trim()
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
-const PHONE = /^\+?[\d\s().-]{6,}$/
-
-export function isContact(s) {
-  if (EMAIL.test(s)) return true
-  if (!PHONE.test(s)) return false
-  const digits = s.replace(/\D/g, '').length
-  return digits >= 10 && digits <= 15
-}
+// Адрес проверяется тем же кодом, что и в форме на сайте (shared/email.js).
+export { isEmail } from '../shared/email.js'
 
 const truthy = (v) => v === true || (typeof v === 'string' && /^(on|true|1|yes|да)$/i.test(v.trim()))
 
@@ -29,8 +23,10 @@ export function validateEnrollment(body) {
   if (!name) errors.name = 'Укажите имя'
   else if (name.length > LIMITS.name) errors.name = `Имя слишком длинное (не больше ${LIMITS.name} символов)`
 
+  // «contact» — название поля в API и в файле заявок осталось прежним (в старых заявках там бывают телефоны), но принимается только e-mail
   const contact = str(body.contact) !== undefined ? oneLine(body.contact) : ''
-  if (!contact || !isContact(contact) || contact.length > LIMITS.contact) errors.contact = 'Укажите телефон или e-mail'
+  const contactError = explainEmail(contact)
+  if (contactError) errors.contact = contactError
 
   let comment = ''
   if (body.comment !== undefined && body.comment !== null) {
