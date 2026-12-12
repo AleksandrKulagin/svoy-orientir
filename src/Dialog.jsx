@@ -117,18 +117,23 @@ function VideoView() {
   )
 }
 
-export default function Dialog({ data, onClose }) {
+// sections — окна разделов, terms — термины глоссария: правки из админ-панели приходят
+// с сервера (App.jsx подгружает) или зашитые defaults. Цвет окна — уже hex.
+// Для «video» текст не используется: окно показывает список видеофайлов.
+export default function Dialog({ data, sections = SECTIONS, terms: glossary = TERMS, onClose }) {
   if (data.id === 'video') {
+    const v = sections.video || SECTIONS.video
     return (
-      <FolderWindow title={SECTIONS.video.title} color={SECTIONS.video.color} panelClass="dark" onClose={onClose}>
+      <FolderWindow title={v.title} color={v.color} panelClass="dark" onClose={onClose}>
         <VideoView />
       </FolderWindow>
     )
   }
 
   const isLetter = Boolean(data.letter)
-  const section = SECTIONS[data.id]
-  const terms = isLetter ? TERMS[data.letter] || [] : []
+  const section = sections[data.id] || SECTIONS[data.id]
+  const terms = isLetter ? glossary[data.letter] || [] : []
+  if (!isLetter && !section) return null // раздел удалён из панели, пока окно было закрыто
 
   const body = isLetter ? (
     terms.length ? (

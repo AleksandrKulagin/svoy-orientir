@@ -103,7 +103,8 @@ test('ошибки проверки: 400 и список полей, в хран
 })
 
 test('неправильный запрос: 415 без JSON, 400 на битый JSON, 413 на большое тело, 405 на GET', async (t) => {
-  const s = await startApp({ tweak: (c) => { c.enrollLimit.max = 100 } }); t.after(() => s.close())
+  // лимит тела в конфиге поднят ради картинок панели, поэтому механизм проверяем на явном маленьком лимите
+  const s = await startApp({ tweak: (c) => { c.enrollLimit.max = 100; c.maxBodyBytes = 16 * 1024 } }); t.after(() => s.close())
   assert.equal((await fetch(`${s.url}/api/enroll`, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: 'x' })).status, 415)
   const broken = await fetch(`${s.url}/api/enroll`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"name":' })
   assert.equal(broken.status, 400)

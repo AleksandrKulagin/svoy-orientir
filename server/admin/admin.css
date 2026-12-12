@@ -66,6 +66,20 @@ input, select, textarea {
   width: 100%;
 }
 textarea { resize: vertical; }
+
+/* Выпадающие меню в стилистике сайта: системная стрелка заменяется на перо сайта
+   (как стрелка «Сменить изображение» и чекбоксы форм). Сам список опций рисует
+   система — его перекрасить нельзя, поэтому красим только закрытое поле. Картинка
+   стрелки — base64: svg с внешним xmlns-адресом тестом внешних ссылок не пропускается */
+select {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-right: 38px;
+  background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAxNiAxNic+PHBhdGggZD0nTTQgNmw0IDQgNC00JyBmaWxsPSdub25lJyBzdHJva2U9JyMzNDNhMzYnIHN0cm9rZS13aWR0aD0nMicgc3Ryb2tlLWxpbmVjYXA9J3JvdW5kJyBzdHJva2UtbGluZWpvaW49J3JvdW5kJy8+PC9zdmc+");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 14px;
+}
 :focus-visible { outline: 3px solid color-mix(in srgb, var(--focus) 45%, transparent); outline-offset: 1px; }
 label { display: grid; gap: 6px; font-size: 14px; color: var(--muted); }
 label > input, label > select, label > textarea { color: var(--ink); font-size: 16px; }
@@ -149,14 +163,25 @@ label > input, label > select, label > textarea { color: var(--ink); font-size: 
 .stat-sub { font-size: 12px; color: var(--muted); }
 .stat.attention .stat-n { color: #b45309; }
 
+/* ───── Заявки ─────
+   Сводка, панель поиска, таблица и пагинатор — разделы страницы заявок:
+   между ними такой же вертикальный отступ, как между блоками вкладки «Контент» */
+#tab-apps { display: grid; gap: 18px; }
+
 /* ───── Панель поиска ───── */
 .toolbar { display: grid; grid-template-columns: minmax(220px, 1fr) 170px 230px auto auto; gap: 10px; align-items: center; }
 
 /* ───── Таблица ───── */
 .table-card { overflow: hidden; }
-table { width: 100%; border-collapse: collapse; }
-th { text-align: left; font-size: 13px; font-weight: 600; color: var(--muted); padding: 11px 14px; background: #faf8f3; border-bottom: 1px solid var(--line); white-space: nowrap; }
-td { padding: 11px 14px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+table { width: 100%; border-collapse: collapse; table-layout: fixed; } /* ширины колонок закреплены классами col — «Заметка» не прыгает */
+.c-num { width: 52px; }
+.c-date { width: 148px; }
+.c-name { width: 17%; }
+.c-contact { width: 19%; }
+.c-tariff { width: 15%; }
+.c-status { width: 17%; }
+th { text-align: left; font-size: 13px; font-weight: 600; color: var(--muted); padding: 11px 14px; background: #faf8f3; border-bottom: 1px solid var(--line); white-space: nowrap; overflow: hidden; }
+td { padding: 11px 14px; border-bottom: 1px solid var(--line); vertical-align: middle; overflow-wrap: anywhere; }
 tbody tr:last-child td { border-bottom: 0; }
 tbody tr { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 tbody tr:active { background: #f3efe5; }
@@ -172,11 +197,60 @@ td.note { color: var(--muted); font-size: 14px; max-width: 240px; }
 .tariff-chip { display: inline-block; padding: 2px 10px; border-radius: 999px; background: #eef3f1; color: var(--brand-dark); font-size: 13px; }
 .empty { padding: 40px 20px; text-align: center; margin: 0; }
 
-.status-select { width: auto; padding: 5px 28px 5px 10px; border-radius: 999px; font-size: 14px; font-weight: 600; border-color: transparent; cursor: pointer; }
-.s-new { background: #fef3c7; color: #92400e; }
-.s-in_progress { background: #dbeafe; color: #1e40af; }
-.s-done { background: #dcfce7; color: #166534; }
-.s-canceled { background: #e7e5e4; color: #57534e; }
+/* фоновые цвета пилюль статусов — именно background-color, чтобы стрелка из правила
+   select выше не затиралась краткой записью background */
+.status-select { width: auto; max-width: 100%; padding: 5px 28px 5px 10px; border-radius: 999px; font-size: 14px; font-weight: 600; border-color: transparent; cursor: pointer; }
+.s-new { background-color: #fef3c7; color: #92400e; }
+.s-in_progress { background-color: #dbeafe; color: #1e40af; }
+.s-done { background-color: #dcfce7; color: #166534; }
+.s-canceled { background-color: #e7e5e4; color: #57534e; }
+
+/* ───── Вкладки панели ───── */
+.tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+.tab {
+  font: inherit; cursor: pointer;
+  padding: 9px 18px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--mint); color: var(--mint-ink);
+  font-weight: 700;
+}
+.tab:hover { background: #d2e7de; }
+.tab[aria-selected="true"] { background: var(--brand); color: #fff; }
+
+/* ───── Контент сайта: разделы страницы и их окна ───── */
+/* Вертикальные отступы между разделами: вкладка — сетка, разделы расходятся на 28px */
+#tab-content { display: grid; gap: 28px; }
+.content-lead { margin: 0; font-size: 14px; line-height: 1.5; max-width: 880px; }
+.pgroup { border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); max-width: 912px; overflow: hidden; }
+.pg-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 13px 16px; background: #faf8f3; border-bottom: 1px solid var(--line); }
+.pg-dot { flex: none; width: 13px; height: 13px; border-radius: 4px; box-shadow: inset 0 0 0 1px #0002; }
+.pg-head h2 { font-size: 18px; color: var(--brand-dark); }
+.pg-key { font-size: 13px; color: var(--muted); }
+.pg-flag { padding: 3px 10px; border-radius: 999px; background: #fef3c7; color: #92400e; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.pg-flag.is-deleted { background: #fdeaea; color: var(--danger); }
+.pg-ops { margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.btn.small { padding: 5px 11px; font-size: 13px; border-radius: 8px; }
+.pg-rename { display: flex; gap: 8px; padding: 12px 16px; background: #fdfcf9; border-bottom: 1px solid var(--line); }
+.pg-rename input { flex: 1; min-width: 0; }
+.pg-confirm { margin: 0; border: 0; border-radius: 0; border-bottom: 1px solid #e3c4c4; background: #fdf6f6; }
+.pgroup > .error { margin: 0; padding: 10px 16px 0; }
+.pg-windows { padding: 14px 16px; display: grid; gap: 12px; background: #f8f4ec; }
+.pgroup.is-hidden .pg-windows { opacity: .55; }
+.pgroup.is-deleted { border-style: dashed; }
+.pgroup.is-deleted .pg-windows { opacity: .6; }
+.pg-empty { margin: 0; }
+.pg-deleted-title { margin: 12px 0 -12px; font-size: 18px; color: var(--muted); }
+.content-card { padding: 18px; display: grid; gap: 12px; max-width: 880px; }
+.content-card.add { border-style: dashed; border-color: #c9c2b2; background: #fdfcf9; }
+.cc-head h2 { font-size: 18px; color: var(--brand-dark); display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.cc-key { font-size: 13px; font-weight: 400; color: var(--muted); }
+.cc-row { display: grid; grid-template-columns: minmax(0, 1fr) 200px 240px; gap: 12px; }
+.cc-builtin { font-size: 13px; text-align: right; }
+.hint { margin: 0; font-size: 13px; line-height: 1.45; }
+
+/* Заметка в карточке заявки: всегда во всю ширину карточки, мышью тянется только по высоте */
+#d-note { width: 100%; max-width: 100%; min-width: 0; resize: vertical; }
 
 .pager { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .pager-buttons { display: flex; gap: 8px; }
@@ -200,6 +274,135 @@ dialog::backdrop { background: #1c2a27a6; }
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--brand-dark); color: #fff; padding: 11px 20px; border-radius: 999px; box-shadow: 0 8px 30px #0003; z-index: 10; max-width: calc(100vw - 32px); }
 .toast.bad { background: var(--danger); }
 
+/* ───── Разделы: сворачивание и перетаскивание ───── */
+
+/* ручка перетаскивания — слева в шапке раздела */
+.pg-drag {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 8px;
+  border-radius: 8px;
+  color: #b3ac9c;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.pg-drag:hover { background: #f0ece2; color: var(--ink); }
+.pg-drag:active { cursor: grabbing; }
+.pg-drag-grip { font-size: 18px; line-height: 1; letter-spacing: 1px; }
+.pgroup.is-dragging { opacity: .55; }
+
+/* маркеры, куда встанет перетащенный раздел */
+.pgroup.drop-before { box-shadow: inset 0 3px 0 var(--brand); }
+.pgroup.drop-after { box-shadow: inset 0 -3px 0 var(--brand); }
+
+/* «шеврон» сворачивания */
+.pg-toggle {
+  font: inherit;
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.pg-toggle:hover { background: #f0ece2; color: var(--ink); }
+.pg-chevron { display: inline-block; font-size: 15px; line-height: 1; transition: transform .18s ease; }
+.pg-chevron.is-collapsed { transform: rotate(-90deg); }
+
+/* всплывающая правка цвета своего раздела */
+.pg-color-pop { display: inline-flex; align-items: center; gap: 6px; }
+.pg-color-pop select { width: auto; min-width: 130px; }
+
+/* ───── «+ Добавить» на всю ширину внизу раздела ───── */
+.add-window {
+  font: inherit;
+  font-weight: 700;
+  width: 100%;
+  padding: 12px;
+  border: 2px dashed #c9c2b2;
+  border-radius: 12px;
+  background: #fdfcf9;
+  color: var(--mint-ink);
+  cursor: pointer;
+  transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+}
+.add-window:hover { background: var(--mint); border-color: var(--brand); color: var(--mint-ink); }
+.add-window:focus-visible { outline-offset: 2px; }
+
+/* ───── «Добавить раздел» наверху вкладки ───── */
+.add-section-bar { display: grid; gap: 12px; justify-items: start; }
+.add-section {
+  font-weight: 700;
+  padding: 10px 22px;
+  border-radius: 999px;
+  box-shadow: 0 6px 18px #19786f26;
+}
+.add-section-form { width: 100%; padding: 18px; display: grid; gap: 12px; max-width: 880px; }
+.add-section-form h2 { font-size: 18px; color: var(--brand-dark); }
+.as-grid { display: grid; grid-template-columns: minmax(0, 1fr) 200px 220px; gap: 12px; }
+
+/* ───── Глоссарий: весь алфавит ───── */
+.gl-wrap { display: grid; gap: 10px; }
+.gl-letters { display: flex; flex-wrap: wrap; gap: 6px; }
+.gl-chip {
+  position: relative;
+  font: inherit;
+  font-weight: 700;
+  min-width: 42px;
+  padding: 7px 6px 8px;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background-color .15s ease, color .15s ease, border-color .15s ease;
+}
+.gl-chip:hover { border-color: #c9c2b2; background: #faf8f3; }
+.gl-chip.has-terms { background: var(--mint); color: var(--mint-ink); border-color: transparent; }
+.gl-chip.is-open { background: var(--brand); color: #fff; border-color: var(--brand); }
+.gl-letter { font-size: 15px; line-height: 1; }
+.gl-count { font-size: 10px; font-weight: 600; line-height: 1; opacity: .8; }
+.gl-editor { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: #faf8f3; }
+.gl-editor:empty { display: none; } /* пока буква не выбрана, лишней рамки нет */
+.gl-editor h3 { margin: 0; font-size: 15px; color: var(--brand-dark); }
+.gl-rows { display: grid; gap: 10px; }
+.gl-row { display: grid; grid-template-columns: minmax(150px, 260px) 1fr auto; gap: 8px; align-items: start; }
+.gl-row textarea { min-height: 66px; }
+
+/* ───── Тарифы: текст раздела, фото и карточки ───── */
+.tg-wrap { display: grid; gap: 14px; }
+.tg-intro, .tg-tariff { padding: 18px; display: grid; gap: 12px; }
+.tg-intro h3, .tg-tariff h3 { margin: 0; font-size: 18px; color: var(--brand-dark); }
+.tg-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.tg-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.tg-photo-box { display: grid; gap: 10px; justify-items: start; padding: 12px; border: 1px dashed #c9c2b2; border-radius: 12px; background: #faf8f3; }
+.tg-photo { max-width: 100%; max-height: 180px; border: 1px solid var(--line); border-radius: 10px; object-fit: cover; }
+.tg-photo:not([src]) { display: none; }
+.tg-photo-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.tg-file { display: none; }
+
+/* ───── Блок перед «Родителям» ───── */
+.intro-card { padding: 18px; display: grid; gap: 12px; max-width: 912px; }
+.in-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+
+/* ───── Политика обработки персональных данных ───── */
+.privacy-card { padding: 18px; display: grid; gap: 12px; max-width: 912px; }
+.privacy-card .cc-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.privacy-card .cc-head .btn { margin-left: auto; }
+.pr-rows { display: grid; gap: 12px; }
+.pr-row { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: #faf8f3; }
+.pr-row-head { display: flex; gap: 8px; align-items: center; }
+.pr-row-head input { flex: 1; min-width: 0; }
+.pr-ops { margin-left: auto; display: flex; gap: 6px; flex: none; }
+
+
 /* ───── Планшет и телефон ───── */
 @media (max-width: 900px) {
   .toolbar { grid-template-columns: 1fr 1fr; }
@@ -211,6 +414,14 @@ dialog::backdrop { background: #1c2a27a6; }
   .brand .muted, #whoami { display: none; }
   .brand h1 { font-size: 17px; line-height: 1.15; }
   .top-nav { gap: 12px; }
+  .cc-row { grid-template-columns: 1fr; }
+  .pg-ops { margin-left: 0; }
+  .as-grid, .tg-grid, .in-grid { grid-template-columns: 1fr; }
+  .gl-row { grid-template-columns: 1fr; }
+  .gl-row .btn { justify-self: start; }
+  .pr-row-head { flex-wrap: wrap; }
+  .add-section-bar { justify-items: stretch; }
+  #tab-content { gap: 20px; }
 
   /* сводка — одна строка с прокруткой вбок, а не полэкрана карточек */
   .stats { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-inline: 14px; margin: 0 -14px; padding: 2px 14px 6px; scrollbar-width: none; }

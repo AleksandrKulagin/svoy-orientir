@@ -1,5 +1,7 @@
 // Проверка и очистка данных заявки. Возвращает { ok, value } либо { ok: false, errors: { поле: 'сообщение' } }.
-import { findTariff } from './tariffs.js'
+// findTariffFn — где искать тариф: по умолчанию зашитый список, сервер передаёт
+// текущий из панели администратора (цены могла поменять панель).
+import { findTariff as staticFindTariff } from './tariffs.js'
 import { explainEmail } from '../shared/email.js'
 
 export const LIMITS = { name: 100, comment: 2000 }
@@ -13,7 +15,7 @@ export { isEmail } from '../shared/email.js'
 
 const truthy = (v) => v === true || (typeof v === 'string' && /^(on|true|1|yes|да)$/i.test(v.trim()))
 
-export function validateEnrollment(body) {
+export function validateEnrollment(body, findTariffFn = staticFindTariff) {
   const errors = {}
   if (!body || typeof body !== 'object' || Array.isArray(body)) return { ok: false, errors: { _: 'Ожидается JSON-объект' } }
 
@@ -39,7 +41,7 @@ export function validateEnrollment(body) {
 
   if (!truthy(body.consent)) errors.consent = 'Нужно согласие на обработку персональных данных'
 
-  const tariff = findTariff(body.tariff)
+  const tariff = findTariffFn(body.tariff)
   if (!tariff) errors.tariff = 'Неизвестный тариф'
 
   if (Object.keys(errors).length) return { ok: false, errors }

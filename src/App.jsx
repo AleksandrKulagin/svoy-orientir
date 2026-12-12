@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import './styles.css'
 import Dialog from './Dialog.jsx'
-import { COLORS, TARIFFS, priceText, FOOTER } from './content.js'
+import { COLORS, priceText, FOOTER, SECTIONS, PAGES, TERMS } from './content.js'
 import EnrollDialog from './EnrollDialog.jsx'
 import cursor from './assets/cursor.webp'
 import touch from './assets/touch.webp'
@@ -29,7 +29,60 @@ const LETTERS = 'АБВГДЕЖЗИКЛМНОПРСТУФХЦЧШЩЭЮЯ'.split
 // главная страница (учитывает base из Vite)
 const HOME = import.meta.env.BASE_URL || '/'
 
-const NAV = [['parents', 'Родителям', COLORS.green], ['handy', 'Подручный', COLORS.red], ['glossary', 'Глоссарий', COLORS.cactus], ['tariffs', 'Тарифы', COLORS.tiger]]
+// цвета пунктов — цвета своих разделов: кактус «Родителям», зелёный «Специалистам»
+// и глоссария, бордовый «Подручный», тигровый «Тарифы». Порядок, названия и видимость
+// разделов страницы настраиваются в админ-панели (PAGES в content.js — значения без сервера)
+const PAGE_COLORS = { parents: COLORS.cactus, specialists: COLORS.green, handy: COLORS.red, glossary: COLORS.green, tariffs: COLORS.tiger }
+const DEFAULT_NAV = [['parents', 'Родителям', COLORS.cactus], ['specialists', 'Специалистам', COLORS.green], ['handy', 'Подручный', COLORS.red], ['glossary', 'Глоссарий', COLORS.green], ['tariffs', 'Тарифы', COLORS.tiger]]
+
+// страница политики обработки персональных данных (лежит в public/; сервер отдаёт
+// её с текстом, который правится в панели)
+const PRIVACY_URL = `${import.meta.env.BASE_URL}privacy.html`
+
+// папки зашитых окон — у каждой свой рисунок. Окна, добавленные в панели,
+// берут папку цвета своего раздела
+const FOLDER_IMG = { errors: folderCactus, myths: folderCactus, diag: folderToys, cases: folderGreen, micro: folderKid, video: folderVideo }
+const FOLDER_CLS = { micro: 'kid', video: 'vid' }
+const FOLDER_BY_COLOR = { [COLORS.cactus]: folderCactus, [COLORS.green]: folderGreen, [COLORS.red]: folderRed, [COLORS.tiger]: folderTiger, '#19786f': folderGreen, '#1c7a6a': folderGreen }
+
+// внешний вид карточек тарифов: рисунок папки и класс — у каждой свой, а название,
+// цену и описание панель правит; правки приходят с сервера
+const TARIFF_LOOK = {
+  intro: { img: folderGreen },
+  full: { img: folderTiger, cls: 'full' },
+  supervision: { img: folderRed, cls: 'supervision', icon: childHead },
+}
+// зашитые карточки тарифов и текст раздела «Тарифы» — зеркальная копия server/content.js;
+// работают без сервера, с сервером — как отправная точка правок из панели
+const DEFAULT_TARIFF_CARDS = {
+  intro: { title: 'Первый ориентир', color: '#19786f', price: 0, badge: '', intro: 'Для первого знакомства с форматом трека', items: ['Вводный модуль и базовые памятки платформы', 'Одна открытая онлайн-встреча с куратором и родителями', 'Общий чат сезона', 'Переход на тариф «Полный ориентир» в любой момент'] },
+  full: { title: 'Полный ориентир', color: COLORS.green, price: 799, badge: 'Методический инструментарий в 🎁', intro: 'Для тех, кому важна поддержка на протяжении всего сезона', items: ['Короткие видеоуроки, записи которых остаются у Вас', 'Шаблоны заявлений, памятки, чек-листы и пошаговые инструкции', 'Онлайн-встречи в малых группах: вопросы и разбор с куратором', 'Индивидуальный разбор Вашего вопроса с экспертом и практическими рекомендациями'] },
+  supervision: { title: 'Супервизионный ориентир специалисту', color: COLORS.red, price: 1299, badge: '', intro: 'Формат для специалистов', items: ['Супервизии по схожим темам по запросу (индивидуально-подгрупповая, 40 минут)'] },
+}
+const DEFAULT_TARIFF_INTRO = {
+  text: ['В треке «Свой ориентир» — не просто полезная информация, а поддержка: помощь в повседневных вопросах, готовые решения и уверенность в себе.'],
+  listTitle: 'Что входит в трек:',
+  list: [
+    '**Практические разборы.** Реальные ситуации: разбираем сложные вопросы и ищем решения, применимые уже сегодня.',
+    '**Поддержка и общение.** Пространство, где можно задать вопрос, поделиться переживаниями и быть понятым без осуждения.',
+    '**Полезные материалы.** Памятки, чек-листы и инструкции, к которым можно вернуться в нужный момент.',
+  ],
+  outro: ['**«Свой ориентир» — это выбор поддержки, которая нужна Вам сейчас.** Найдите комфортный формат и время для себя.'],
+  photo: null,
+}
+// блок перед «Родителям»: вступление под афишей и текст рядом с фотографиями
+const DEFAULT_INTRO_TEXT = {
+  hero: [
+    '**Сезонный трек «Свой ориентир»** — это пространство поддержки и заботы для родителей детей с ТМНР.',
+    'Мы знаем, сколько сил, времени и душевных ресурсов требует ежедневная забота о ребёнке. Когда большая часть ответственности лежит на ваших плечах, бывает непросто найти время для себя, справиться с тревогой и почувствовать поддержку.',
+    '«Свой ориентир» поможет вам не оставаться один на один с переживаниями, найти понимание, внутреннюю опору и ресурсы, чтобы двигаться дальше.',
+  ],
+  promo: ['С помощью трека Вы найдете инструменты к развитию коммуникативного потенциала с Вашим ребенком. **Довольны будут все!**'],
+}
+
+// «**часть строки**» выделяется на сайте: цветом во вступлении, жирным в «Тарифах»
+const withLead = (line, Tag) => String(line).split('**').map((part, i) =>
+  (i % 2 ? (Tag === 'b' ? <b key={i}>{part}</b> : <span className="lead" key={i}>{part}</span>) : part))
 
 
 // ——— Подсказка «папки кликабельны» ————————————————————————————————————————
@@ -257,7 +310,7 @@ function Tariff({ name, img, color, badge, intro, items, price, onEnroll, icon, 
   )
 }
 
-function Footer() {
+function Footer({ nav = DEFAULT_NAV }) {
   return (
     <footer className="footer">
       <div className="f-inner">
@@ -272,7 +325,7 @@ function Footer() {
             Разделы
           </p>
           <div className="nav-footer">
-            {NAV.map(([id, t]) => (
+            {nav.map(([id, t]) => (
             <a key={id} href={`#${id}`}>{t}</a>
           ))}
           </div>
@@ -282,13 +335,14 @@ function Footer() {
             Контакты
           </p>
           <div className="f-contact-field">
-            <a className="f-contact-link" href={`mailto:${FOOTER.email}`}>{FOOTER.email}</a>
-            <a className="f-contact-link" href={`tel:${FOOTER.phone.replace('+', '%2B')}`}>{FOOTER.phone}</a>
+            <a className="f-contact-link" href={`mailto:${FOOTER.email}`}>{FOOTER.emailLabel}</a>
+            <a className="f-contact-link" href={FOOTER.socialUrl}>{FOOTER.socialLabel}</a>
           </div>
         </div>
       </div>
       <div className="f-bottom">
         <p>{FOOTER.copyright}</p>
+        <a className="f-privacy" href={PRIVACY_URL}>{FOOTER.privacy}</a>
       </div>
     </footer>
   )
@@ -301,6 +355,7 @@ export default function App() {
   const [promoAlt, setPromoAlt] = useState(false) // какое фото показано в блоке под главным: false — первое, true — второе
   const [activeId, setActiveId] = useState(null) // раздел, который сейчас на экране
   const trackRef = useRef(null)
+  const navRef = useRef(null)
   const [slide, setSlide] = useState(0)
   // слайдер тарифов: положение прокрутки для карточки — как она «встаёт» по прилипанию.
   // На телефоне (≤760px) карточка на экране одна и прилипает по центру — точка
@@ -363,6 +418,66 @@ export default function App() {
   }
   const goSlide = (k) => trackRef.current.scrollTo({ left: slideLeft(pages[k] ?? 0), behavior: 'smooth' })
   const [menuOpen, setMenuOpen] = useState(false)
+  // окна разделов: правки из админ-панели приходят с сервера; без сервера (статичная версия)
+  // сайт работает на зашитых текстах — fetch не удаётся и молча остаёмся на defaults
+  const [sections, setSections] = useState(SECTIONS)
+  // разделы страницы: порядок, названия, цвета и видимость тоже настраиваются в панели;
+  // сервер отдаёт только видимые разделы — скрытые и удалённые на сайт не приходят
+  const [sitePages, setSitePages] = useState(PAGES)
+  // термины глоссария, карточки тарифов, текст «Тарифов» и блок перед «Родителям» —
+  // всё это тоже правится в панели и приходит с сервера
+  const [terms, setTerms] = useState(TERMS)
+  const [tariffCards, setTariffCards] = useState(DEFAULT_TARIFF_CARDS)
+  const [tariffIntro, setTariffIntro] = useState(DEFAULT_TARIFF_INTRO)
+  const [introText, setIntroText] = useState(DEFAULT_INTRO_TEXT)
+  // меню навигации: разделы страницы со своими цветами — цвет пункта = цвет раздела
+  const NAV = sitePages.map((p) => [p.key, p.title, p.color || PAGE_COLORS[p.key]])
+  useEffect(() => {
+    let alive = true
+    fetch(`${HOME}api/content`)
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((d) => {
+        if (!alive) return
+        if (d?.sections && typeof d.sections === 'object') setSections({ ...SECTIONS, ...d.sections })
+        if (Array.isArray(d?.pages)) {
+          // свои разделы из панели приходят с ключами вида my-section: пропускаем всё непохожее
+          setSitePages(d.pages
+            .filter((p) => p && /^[a-z][a-z0-9-]{1,31}$/.test(p.key) && typeof p.title === 'string' && p.title.trim())
+            .map((p) => ({ key: p.key, title: p.title, color: p.color || PAGE_COLORS[p.key] })))
+        }
+        if (d?.terms && typeof d.terms === 'object' && !Array.isArray(d.terms)) setTerms({ ...TERMS, ...d.terms })
+        if (d?.tariffs && typeof d.tariffs === 'object' && !Array.isArray(d.tariffs)) {
+          const next = {}
+          for (const key of Object.keys(TARIFF_LOOK)) {
+            const t = d.tariffs[key]
+            if (!t) continue
+            next[key] = {
+              title: typeof t.title === 'string' && t.title.trim() ? t.title : DEFAULT_TARIFF_CARDS[key].title,
+              color: typeof t.color === 'string' ? t.color : DEFAULT_TARIFF_CARDS[key].color,
+              price: Number.isFinite(t.price) ? t.price : DEFAULT_TARIFF_CARDS[key].price,
+              intro: typeof t.intro === 'string' ? t.intro : DEFAULT_TARIFF_CARDS[key].intro,
+              items: Array.isArray(t.items) ? t.items : DEFAULT_TARIFF_CARDS[key].items,
+              badge: typeof t.badge === 'string' ? t.badge : '',
+            }
+          }
+          setTariffCards({ ...DEFAULT_TARIFF_CARDS, ...next })
+        }
+        if (d?.tariffIntro && typeof d.tariffIntro === 'object' && !Array.isArray(d.tariffIntro)) {
+          const ti = { ...DEFAULT_TARIFF_INTRO }
+          for (const key of ['text', 'list', 'outro']) if (Array.isArray(d.tariffIntro[key])) ti[key] = d.tariffIntro[key].filter((x) => typeof x === 'string')
+          if (typeof d.tariffIntro.listTitle === 'string' && d.tariffIntro.listTitle.trim()) ti.listTitle = d.tariffIntro.listTitle
+          if (typeof d.tariffIntro.photo === 'string' && d.tariffIntro.photo) ti.photo = d.tariffIntro.photo
+          setTariffIntro(ti)
+        }
+        if (d?.intro && typeof d.intro === 'object' && !Array.isArray(d.intro)) {
+          const it = { ...DEFAULT_INTRO_TEXT }
+          for (const key of ['hero', 'promo']) if (Array.isArray(d.intro[key])) it[key] = d.intro[key].filter((x) => typeof x === 'string')
+          setIntroText(it)
+        }
+      })
+      .catch(() => {})
+    return () => { alive = false }
+  }, [])
   useEffect(() => {
     if (!menuOpen) return
     const onKey = (e) => e.key === 'Escape' && setMenuOpen(false)
@@ -399,6 +514,37 @@ export default function App() {
     window.addEventListener('resize', onScroll, { passive: true })
     return () => { cancelAnimationFrame(raf); window.removeEventListener('scroll', onScroll); window.removeEventListener('resize', onScroll) }
   }, [])
+  // Меню-строка в ландшафте телефона: разделы, не поместившиеся между логотипом
+  // и кнопкой «Записаться», прячет градиентная маска по краям (styles.css), а при
+  // смене активного раздела полоса плавно докатывается, чтобы текущий пункт встал
+  // по центру. На широких экранах полоса не прокручивается — центрер выключается сам.
+  useEffect(() => {
+    const nav = navRef.current
+    if (!nav) return undefined
+    const still = () =>
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const center = (smooth) => {
+      const max = nav.scrollWidth - nav.clientWidth
+      if (max <= 0) return // всё помещается — двигать нечего
+      if (!activeId) {
+        // выше первого раздела — строка возвращается к началу
+        nav.scrollTo({ left: 0, behavior: smooth && !still() ? 'smooth' : 'auto' })
+        return
+      }
+      const link = nav.querySelector(`a[href="#${activeId}"]`)
+      if (!link) return
+      const strip = nav.getBoundingClientRect()
+      const box = link.getBoundingClientRect()
+      const left = nav.scrollLeft + (box.left + box.width / 2 - (strip.left + nav.clientWidth / 2))
+      nav.scrollTo({ left: Math.max(0, Math.min(Math.round(left), max)), behavior: smooth && !still() ? 'smooth' : 'auto' })
+    }
+    center(true)
+    // при повороте экрана и изменении размера возвращаем активный пункт на место без анимации
+    const onResize = () => center(false)
+    window.addEventListener('resize', onResize, { passive: true })
+    return () => window.removeEventListener('resize', onResize)
+  }, [activeId])
   const go = (id) => () => setOpen({ id })
 
   return (
@@ -409,8 +555,9 @@ export default function App() {
             <img className="logo logo-full" src={logo} decoding="async" alt="" />
             <img className="logo logo-scroll" src={logoScroll} decoding="async" alt="" />
           </a>
-        <nav>{NAV.map(([id, t]) => <a key={id} href={`#${id}`} aria-current={activeId === id ? 'true' : undefined}>{t}</a>)}</nav>
-        <a className="cta" href="#tariffs-card">Записаться</a>
+        <nav ref={navRef}>{NAV.map(([id, t]) => <a key={id} href={`#${id}`} aria-current={activeId === id ? 'true' : undefined}>{t}</a>)}</nav>
+        {/* «Записаться» ведёт к тарифам: если панель скрыла или удалила раздел — кнопка не показывается */}
+        {sitePages.some((p) => p.key === 'tariffs') && <a className="cta" href="#tariffs-card">Записаться</a>}
         <button type="button" className="burger" aria-label={menuOpen ? 'Закрыть меню' : 'Открыть меню'} aria-expanded={menuOpen} aria-controls="mobile-menu" onClick={() => setMenuOpen(!menuOpen)}>
           <span /><span /><span />
         </button>
@@ -435,13 +582,12 @@ export default function App() {
         </div>
         <div className="side">
           <div className="intro">
-            <p><span className="lead">Сезонный трек «Свой ориентир» </span>— это пространство поддержки и заботы для родителей детей с ТМНР.</p>
-            <p>Мы знаем, сколько сил, времени и душевных ресурсов требует ежедневная забота о ребёнке. Когда большая часть ответственности лежит на ваших плечах, бывает непросто найти время для себя, справиться с тревогой и почувствовать поддержку.</p>
-            <p>«Свой ориентир» поможет вам не оставаться один на один с переживаниями, найти понимание, внутреннюю опору и ресурсы, чтобы двигаться дальше.</p>
+            {/* вступление правится в панели (блок перед «Родителям»); ** — выделение цветом */}
+            {introText.hero.map((t, i) => <p key={i}>{withLead(t)}</p>)}
           </div>
           <div className="sand">
             <img className="kid-label" src={kidLabel} alt="" loading="lazy" decoding="async" />
-            <span>МОЖНО ЧТО-ТО<br />ПРО РАЗДЕЛЫ</span>
+            <span>МАТЕРИАЛЫ СЕЗОНА ДЛЯ РОДИТЕЛЕЙ,<br />СПЕЦИАЛИСТОВ И ПОДРУЧНЫЙ</span>
           </div>
         </div>
       </section>
@@ -458,93 +604,120 @@ export default function App() {
             </button>
             <img className="promo-arrow" src={potencial} alt="" aria-hidden="true" loading="lazy" decoding="async" />
           </div>
-          <p className="promo-text">С помощью трека Вы найдете инструменты к развитию коммуникативного потенциала с Вашим ребенком. <span className="lead">Довольны будут все!</span></p>
+          <p className="promo-text">{introText.promo.map((t, i) => <span key={i}>{withLead(t)} </span>)}</p>
         </div>
       </section>
 
-      <section id="parents">
-        <h2>Родителям</h2>
-        <div className="fgrid toy-row">
-          <Folder img={folderToys} cls="toys" label="Входной диагностический тест" onClick={go('diag')} />
-          <Folder img={folderGreen} label="Клинические кейсы" onClick={go('cases')} />
-        </div>
-      </section>
-
-      <section id="handy">
-        <div className="handy-row">
-          <div className="handy-left">
-            <picture>
-              <source media="(max-width: 760px)" srcSet={podruchnyMobile} />
-              <img className="handy-title" src={podruchny} width="800" height="432" decoding="async" alt="Подручный — полезные материалы" />
-            </picture>
-            <div className="handy-note"><span className="hn">Полезные подсказки и видео на каждый день</span><span className="hn-ex" aria-hidden="true">!</span><span className="hn-ex" aria-hidden="true">!</span></div>
-          </div>
-          <Folder img={folderKid} cls="kid" label="Микрошаги к самостоятельности" onClick={go('micro')} />
-          <Folder img={folderVideo} cls="vid" aria="Смотреть видео" onClick={go('video')} />
-        </div>
-      </section>
-
-      <section id="glossary">
-        <h2>
-          Глоссарий{' '}
-          <img className="cursor" src={cursor} alt="" />
-        </h2>
-        <div className="letters">
-          {LETTERS.map((l) => (
-            <button key={l} type="button" aria-haspopup="dialog" onClick={() => setOpen({ letter: l })}>{l}</button>
-          ))}
-        </div>
-        <div className="fgrid">
-          <Folder img={folderCactus} cls="cactus" label="Ошибки родителя в начале обучения" onClick={go('errors')} />
-          <Folder img={folderCactus} cls="cactus" label="Мифы про неговорящих" onClick={go('myths')} />
-        </div>
-      </section>
-
-      <section id="tariffs">
-        <h2>Тарифы</h2>
-        <div className="tariffs-intro">
-          <div className="ti-text">
-            <p>В треке «Свой ориентир» — не просто полезная информация, а поддержка: помощь в повседневных вопросах, готовые решения и уверенность в себе.</p>
-            <p className="ti-h"><b>Что входит в трек:</b></p>
-            <ul>
-              <li><b>Практические разборы.</b> Реальные ситуации: разбираем сложные вопросы и ищем решения, применимые уже сегодня.</li>
-              <li><b>Поддержка и общение.</b> Пространство, где можно задать вопрос, поделиться переживаниями и быть понятым без осуждения.</li>
-              <li><b>Полезные материалы.</b> Памятки, чек-листы и инструкции, к которым можно вернуться в нужный момент.</li>
-            </ul>
-            <p><b>«Свой ориентир» — это выбор поддержки, которая нужна Вам сейчас.</b> Найдите комфортный формат и время для себя.</p>
-          </div>
-          <img className="ti-photo" src={kidsPhoto} width="800" height="603" loading="lazy" decoding="async" alt="Дети выполняют упражнения в комнате" />
-        </div>
-        <div className="tgrid" id="tariffs-card" ref={trackRef} onScroll={onTrackScroll}>
-          <Tariff name="Первый ориентир" img={folderGreen} color="#19786f" price={0} onEnroll={() => setOpen({ tariff: 'intro' })}
-            intro="Для первого знакомства с форматом трека"
-            items={['Вводный модуль и базовые памятки платформы', 'Одна открытая онлайн-встреча с куратором и родителями', 'Общий чат сезона', 'Переход на тариф «Полный ориентир» в любой момент']} />
-          <Tariff cls="full" name="Полный ориентир" img={folderTiger} color={COLORS.green} price={799} onEnroll={() => setOpen({ tariff: 'full' })} badge="Методический инструментарий в 🎁"
-            intro="Для тех, кому важна поддержка на протяжении всего сезона"
-            items={['Короткие видеоуроки, записи которых остаются у Вас', 'Шаблоны заявлений, памятки, чек-листы и пошаговые инструкции', 'Онлайн-встречи в малых группах: вопросы и разбор с куратором', 'Индивидуальный разбор Вашего вопроса с экспертом и практическими рекомендациями']} />
-          <Tariff cls="supervision" img={folderRed} icon={childHead} name="Супервизионный ориентир специалисту" color={COLORS.red} price={799} onEnroll={() => setOpen({ tariff: 'supervision' })}
-            intro="Формат для специалистов"
-            items={['Супервизии по схожим темам по запросу (индивидуально-подгрупповая, 40 минут)']} />
-        </div>
-        <div className="tdots" role="group" aria-label="Выбор тарифа">
-          {pages.map((card, k) => (
-            <button key={card} type="button"
-              aria-label={pages.length === Object.keys(TARIFFS).length ? `Тариф «${Object.values(TARIFFS)[card].title}»` : `Тарифы, страница ${k + 1} из ${pages.length}`}
-              aria-current={slide === k ? 'true' : undefined} onClick={() => goSlide(k)} />
-          ))}
-        </div>
-      </section>
+      {/* порядок, названия и видимость разделов приходят с сервера; каждый раздел рисуется по-своему.
+          Внутри разделов — окна-разделы: папки, которые открывают свои окна. Список окон
+          раздела приходит с сервера (окна можно переносить между разделами в панели). */}
+      {sitePages.map((p) => {
+        const wins = Object.entries(sections).filter(([, s]) => s.page === p.key)
+        const pageColor = p.color || PAGE_COLORS[p.key]
+        const imgOf = (key) => FOLDER_IMG[key] || FOLDER_BY_COLOR[pageColor] || folderGreen
+        const folder = ([key, s]) => (
+          <Folder key={key} img={imgOf(key)} cls={FOLDER_CLS[key] || ''}
+            label={key === 'video' ? undefined : s.title}
+            aria={key === 'video' ? (s.title || 'Смотреть видео') : undefined}
+            onClick={go(key)} />
+        )
+        if (p.key === 'parents') return (
+          <section id="parents" key={p.key}>
+            <h2>{p.title}</h2>
+            {wins.length > 0 && <div className="fgrid">{wins.map(folder)}</div>}
+          </section>
+        )
+        if (p.key === 'specialists') return (
+          <section id="specialists" key={p.key}>
+            <h2>{p.title}</h2>
+            {wins.length > 0 && <div className="fgrid toy-row">{wins.map(folder)}</div>}
+          </section>
+        )
+        if (p.key === 'handy') {
+          // у «Подручного» особая вёрстка: слева картинка с подписью, справа — две папки.
+          // Если окон в разделе больше двух, остальные встают обычной сеткой ниже
+          const row = wins.slice(0, 2)
+          const below = wins.slice(2)
+          return (
+            <section id="handy" key={p.key}>
+              <div className="handy-row">
+                <div className="handy-left">
+                  <picture>
+                    <source media="(max-width: 760px)" srcSet={podruchnyMobile} />
+                    <img className="handy-title" src={podruchny} width="800" height="432" decoding="async" alt="Подручный — полезные материалы" />
+                  </picture>
+                  <div className="handy-note"><span className="hn">Короткие подсказки, памятки и видео на каждый день — можно смотреть, читать, слушать и обсуждать</span></div>
+                </div>
+                {row.map(folder)}
+              </div>
+              {below.length > 0 && <div className="fgrid handy-extra">{below.map(folder)}</div>}
+            </section>
+          )
+        }
+        if (p.key === 'glossary') return (
+          <section id="glossary" key={p.key}>
+            <h2>
+              {p.title}{' '}
+              <img className="cursor" src={cursor} alt="" />
+            </h2>
+            <div className="letters">
+              {LETTERS.map((l) => (
+                <button key={l} type="button" aria-haspopup="dialog" onClick={() => setOpen({ letter: l })}>{l}</button>
+              ))}
+            </div>
+            {wins.length > 0 && <div className="fgrid">{wins.map(folder)}</div>}
+          </section>
+        )
+        if (p.key === 'tariffs') return (
+          <section id="tariffs" key={p.key}>
+            <h2>{p.title}</h2>
+            {/* текст раздела, фото и карточки тарифов правятся в панели; ** — выделение жирным */}
+            <div className="tariffs-intro">
+              <div className="ti-text">
+                {tariffIntro.text.map((t, i) => <p key={i}>{withLead(t, 'b')}</p>)}
+                <p className="ti-h"><b>{tariffIntro.listTitle}</b></p>
+                <ul>{tariffIntro.list.map((t, i) => <li key={i}>{withLead(t, 'b')}</li>)}</ul>
+                {tariffIntro.outro.map((t, i) => <p key={i}>{withLead(t, 'b')}</p>)}
+              </div>
+              <img className="ti-photo" src={tariffIntro.photo || kidsPhoto} width="800" height="603" loading="lazy" decoding="async" alt="Дети выполняют упражнения в комнате" />
+            </div>
+            <div className="tgrid" id="tariffs-card" ref={trackRef} onScroll={onTrackScroll}>
+              {Object.keys(TARIFF_LOOK).map((key) => {
+                const t = tariffCards[key]
+                const look = TARIFF_LOOK[key]
+                if (!t) return null
+                return <Tariff key={key} cls={look.cls} img={look.img} icon={look.icon} name={t.title} color={t.color} price={t.price} badge={t.badge} intro={t.intro} items={t.items} onEnroll={() => setOpen({ tariff: key })} />
+              })}
+            </div>
+            <div className="tdots" role="group" aria-label="Выбор тарифа">
+              {pages.map((card, k) => (
+                <button key={card} type="button"
+                  aria-label={pages.length === Object.keys(tariffCards).length ? `Тариф «${Object.values(tariffCards)[card].title}»` : `Тарифы, страница ${k + 1} из ${pages.length}`}
+                  aria-current={slide === k ? 'true' : undefined} onClick={() => goSlide(k)} />
+              ))}
+            </div>
+            {wins.length > 0 && <div className="fgrid">{wins.map(folder)}</div>}
+          </section>
+        )
+        // свой раздел, добавленный в панели: заголовок и папки его окон
+        return (
+          <section id={p.key} key={p.key}>
+            <h2>{p.title}</h2>
+            {wins.length > 0 && <div className="fgrid">{wins.map(folder)}</div>}
+          </section>
+        )
+      })}
 
       <button type="button" className={`totop${showTop ? ' show' : ''}`} aria-label="Наверх" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
         <span className="totop-label" aria-hidden="true">Наверх</span>
         <svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true"><path d="M8 13V3M3.5 7.5L8 3l4.5 4.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
       </button>
 
-      <Footer />
+      <Footer nav={NAV} />
 
       {open && (open.tariff
-        ? <EnrollDialog tariff={open.tariff} onClose={() => setOpen(null)} />
-        : <Dialog data={open} onClose={() => setOpen(null)} />)}
+        ? <EnrollDialog tariff={open.tariff} tariffs={tariffCards} onClose={() => setOpen(null)} />
+        : <Dialog data={open} sections={sections} terms={terms} onClose={() => setOpen(null)} />)}
     </div>
   )
 }

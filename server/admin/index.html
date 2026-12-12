@@ -60,41 +60,61 @@
     </header>
 
     <main class="page">
-      <section id="stats" class="stats" aria-label="Сводка"></section>
+      <nav class="tabs" aria-label="Разделы панели">
+        <button class="tab" type="button" data-tab="apps" aria-selected="true">Заявки</button>
+        <button class="tab" type="button" data-tab="content" aria-selected="false">Контент сайта</button>
+      </nav>
 
-      <section class="toolbar" aria-label="Поиск и фильтры">
-        <input id="q" type="search" placeholder="Поиск: имя, e-mail, № заявки" aria-label="Поиск" maxlength="200">
-        <select id="f-status" aria-label="Статус"></select>
-        <select id="f-tariff" aria-label="Тариф"></select>
-        <button id="refresh" class="btn" type="button">Обновить</button>
-        <a id="csv" class="btn" href="/api/admin/applications.csv" download>Скачать CSV</a>
-      </section>
+      <div id="tab-apps">
+        <section id="stats" class="stats" aria-label="Сводка"></section>
 
-      <section class="card table-card">
-        <table id="table">
-          <thead>
-            <tr>
-              <th scope="col">№</th>
-              <th scope="col">Дата</th>
-              <th scope="col">Имя</th>
-              <th scope="col">Контакт</th>
-              <th scope="col">Тариф</th>
-              <th scope="col">Статус</th>
-              <th scope="col">Заметка</th>
-            </tr>
-          </thead>
-          <tbody id="rows"></tbody>
-        </table>
-        <p id="empty" class="empty muted" hidden></p>
-      </section>
+        <section class="toolbar" aria-label="Поиск и фильтры">
+          <input id="q" type="search" placeholder="Поиск: имя, e-mail, № заявки" aria-label="Поиск" maxlength="200">
+          <select id="f-status" aria-label="Статус"></select>
+          <select id="f-tariff" aria-label="Тариф"></select>
+          <button id="refresh" class="btn" type="button">Обновить</button>
+          <a id="csv" class="btn" href="/api/admin/applications.csv" download>Скачать CSV</a>
+        </section>
 
-      <footer class="pager">
-        <span id="range" class="muted"></span>
-        <span class="pager-buttons">
-          <button id="prev" class="btn" type="button">← Назад</button>
-          <button id="next" class="btn" type="button">Вперёд →</button>
-        </span>
-      </footer>
+        <section class="card table-card">
+          <table id="table">
+            <!-- ширины колонок закреплены: «Заметка» и остальные не прыгают при смене содержимого -->
+            <colgroup>
+              <col class="c-num">
+              <col class="c-date">
+              <col class="c-name">
+              <col class="c-contact">
+              <col class="c-tariff">
+              <col class="c-status">
+              <col class="c-note">
+            </colgroup>
+            <thead>
+              <tr>
+                <th scope="col">№</th>
+                <th scope="col">Дата</th>
+                <th scope="col">Имя</th>
+                <th scope="col">Контакт</th>
+                <th scope="col">Тариф</th>
+                <th scope="col">Статус</th>
+                <th scope="col">Заметка</th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+          <p id="empty" class="empty muted" hidden></p>
+        </section>
+
+        <footer class="pager">
+          <span id="range" class="muted"></span>
+          <span class="pager-buttons">
+            <button id="prev" class="btn" type="button">← Назад</button>
+            <button id="next" class="btn" type="button">Вперёд →</button>
+          </span>
+        </footer>
+      </div>
+
+      <!-- Контент сайта: окна разделов, которые открывают папки. Формы рисует admin.js -->
+      <div id="tab-content" hidden></div>
     </main>
   </div>
 

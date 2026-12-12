@@ -420,6 +420,367 @@ test('файл заявок, записанный прошлой версией 
   assert.equal((await s.app.store.get(3)).name, 'Анна', 'новая заявка получает следующий номер')
 })
 
+// ───────── контент сайта: окна разделов ─────────
+
+test('контент: без входа 401; вошедшему — зашитые разделы и палитра сайта', async (t) => {
+  const s = await open(); t.after(() => s.close())
+  assert.equal((await fetch(`${s.url}/api/admin/content`)).status, 401)
+  const me = await loginAs(s)
+  const body = await (await call(s, me, 'GET', '/api/admin/content')).json()
+  assert.deepEqual(body.sections.map((x) => x.key), ['errors', 'myths', 'diag', 'cases', 'micro', 'video'])
+  assert.ok(body.sections.every((x) => x.builtin), 'по умолчанию все разделы зашитые')
+  assert.ok(body.palette.some((p) => p.key === 'cactus' && p.hex === '#47743a'), 'палитра — цвета сайта')
+})
+
+test('контент: правка из панели сразу видна на сайте через /api/content (цвет приходит hex)', async (t) => {
+  const s = await open(); t.after(() => s.close())
+  const me = await loginAs(s)
+  const put = await call(s, me, 'PUT', '/api/admin/content/errors', { title: 'Новые ошибки', color: 'tiger', text: 'Первая строка\n\nВторая строка' })
+  assert.equal(put.status, 200)
+  const pub = await (await fetch(`${s.url}/api/content`)).json()
+  assert.equal(pub.sections.errors.title, 'Новые ошибки')
+  assert.equal(pub.sections.errors.color, '#1c6b62')
+  assert.deepEqual(pub.sections.errors.text, ['Первая строка', 'Вторая строка'], 'каждая строка — отдельный абзац')
+  // частичная правка: только цвет
+  assert.equal((await call(s, me, 'PUT', '/api/admin/content/errors', { color: 'red' })).status, 200)
+  assert.equal((await (await fetch(`${s.url}/api/content`)).json()).sections.errors.title, 'Новые ошибки', 'название не тронуто')
+  assert.equal((await (await fetch(`${s.url}/api/content`)).json()).sections.errors.color, '#6a1420')
+})
+
+test('контент: добавление — ключ из русского названия, занятые ключи не отдаются, добавленный удаляется, зашитый нет', async (t) => {
+  const s = await open(); t.after(() => s.close())
+  const me = await loginAs(s)
+  const res = await call(s, me, 'POST', '/api/admin/content', { title: 'Частые вопросы', color: 'mint', text: 'Вопрос\nОтвет' })
+  assert.equal(res.status, 201)
+  const created = (await res.json()).section
+  assert.equal(created.key, 'chastye-voprosy')
+  assert.equal(created.builtin, false)
+  assert.equal(created.hex, '#19786f')
+  // повтор с тем же названием — ключ не столкнётся с существующим
+  const second = (await (await call(s, me, 'POST', '/api/admin/content', { title: 'Частые вопросы', color: 'green', text: 'Пост' })).json()).section
+  assert.notEqual(second.key, created.key)
+  // резервные ключи сайта и неверные цвета отклоняются
+  assert.equal((await call(s, me, 'POST', '/api/admin/content', { title: 'Лишний', color: 'mint', text: 'x', key: 'glossary' })).status, 400)
+  assert.equal((await call(s, me, 'POST', '/api/admin/content', { title: 'Лишний', color: 'синий', text: 'x' })).status, 400)
+  assert.equal((await call(s, me, 'POST', '/api/admin/content', { title: '', color: 'mint', text: 'x' })).status, 400)
+  assert.equal((await call(s, me, 'POST', '/api/admin/content', { title: 'Без текста', color: 'mint', text: '   ' })).status, 400)
+  // удаление: зашитый нельзя, добавленный можно; после удаления раздел исчезает и с сайта
+  assert.equal((await call(s, me, 'DELETE', '/api/admin/content/errors')).status, 400)
+  assert.equal((await call(s, me, 'DELETE', `/api/admin/content/${created.key}`)).status, 200)
+  assert.equal((await call(s, me, 'DELETE', `/api/admin/content/${created.key}`)).status, 404)
+  assert.ok(!(await (await fetch(`${s.url}/api/content`)).json()).sections[created.key], 'удалённого раздела на сайте больше нет')
+  assert.ok((await (await fetch(`${s.url}/api/content`)).json()).sections[second.key], 'а второй остался')
+})
+
+test('контент: правки сохраняются в файл и переживают перезапуск сервера', async (t) => {
+  const dir = tmpDir('content-persist-')
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
+  const s = await startApp({ env: env(), dataDir: dir }); t.after(() => s.close())
+  const me = await loginAs(s)
+  await call(s, me, 'POST', '/api/admin/content', { title: 'Блог', color: 'emerald', text: 'Первый пост' })
+  await call(s, me, 'PUT', '/api/admin/content/cases', { text: 'Кейс первый\nКейс второй' })
+  await s.app.content.flush() // дождаться записи на диск
+  const reborn = await startApp({ env: env(), dataDir: dir }); t.after(() => reborn.close())
+  const after = await (await fetch(`${reborn.url}/api/content`)).json()
+  assert.equal(after.sections['blog'].title, 'Блог')
+  assert.equal(after.sections['blog'].color, '#1c7a6a')
+  assert.deepEqual(after.sections.cases.text, ['Кейс первый', 'Кейс второй'])
+  assert.equal(after.sections.errors.title, 'Ошибки родителя в начале обучения', 'нетронутые зашитые разделы не изменились')
+})
+
+// ───────── разделы страницы: порядок, названия, скрытие, удаление ─────────
+
+test('разделы страницы: по умолчанию — пять в порядке сайта, окна помечены своими разделами', async (t) => {
+  const s = await open(); t.after(() => s.close())
+  const me = await loginAs(s)
+  const body = await (await call(s, me, 'GET', '/api/admin/content')).json()
+  assert.deepEqual(body.pages.map((p) => p.key), ['parents', 'specialists', 'handy', 'glossary', 'tariffs'])
+  assert.ok(body.pages.every((p) => p.hidden === false && p.hex && p.deletable === true), 'теперь любой раздел можно удалить и восстановить')
+  assert.ok(body.pages.every((p) => p.custom === false), 'по умолчанию все разделы зашитые')
+  assert.ok(!body.pages.some((p) => p.key === 'extra'), 'блока «Дополнительные разделы» больше нет')
+  assert.deepEqual(body.deletedPages, [], 'по умолчанию удалённых нет')
+  // окна разложены по своим разделам
+  const where = Object.fromEntries(body.sections.map((x) => [x.key, x.page]))
+  assert.deepEqual(where, { errors: 'parents', myths: 'parents', diag: 'specialists', cases: 'specialists', micro: 'handy', video: 'handy' })
+  const pub = await (await fetch(`${s.url}/api/content`)).json()
+  assert.equal(pub.pages.length, 5, 'сайту отдаются все — ни один не скрыт')
+  assert.equal(pub.pages[0].color, '#47743a', 'цвет раздела приходит сайту для меню')
+})
+
+test('разделы страницы: порядок меняется, битый порядок отклоняется, сайт видит новый', async (t) => {
+  const s = await open(); t.after(() => s.close())
+  const me = await loginAs(s)
+  const r = await call(s, me, 'PUT', '/api/admin/pages', { order: ['tariffs', 'parents', 'specialists', 'handy', 'glossary'] })
+  assert.equal(r.status, 200)
+  assert.deepEqual((await (await fetch(`${s.url}/api/content`)).json()).pages.map((p) => p.key), ['tariffs', 'parents', 'specialists', 'handy', 'glossary'])
+  // порядок обязан быть перестановкой текущего списка
+  assert.equal((await call(s, me, 'PUT', '/api/admin/pages', { order: ['parents'] })).status, 400)
+  assert.equal((await call(s, me, 'PUT', '/api/admin/pages', { order: ['parents', 'parents', 'specialists', 'handy', 'glossary'] })).status, 400)
+  assert.equal((await call(s, me, 'PUT', '/api/admin/pages', { order: ['parents', 'specialists', 'handy', 'glossary', 'glossary'] })).status, 400)
+  assert.equal((await call(s, me, 'PUT', '/api/admin/pages', { order: ['parents', 'specialists', 'handy', 'glossary', 'tariffs', 'video'] })).status, 400)
+  assert.equal((await call(s, me, 'PUT', '/api/admin/pages', {})).status, 400)
+})
+
+test('разделы страницы: переименование меняет пункт меню и заголовок на сайте', async (t) => {
+  const s = await open(); t.after(() => s.close())
+  const me = await loginAs(s)
+  assert.equal((await call(s, me, 'PUT', '/api/admin/pages/parents', { title: 'Для родителей' })).status, 200)
+  const pub = await (await fetch(`${s.url}/api/content`)).json()
+  assert.equal(pub.pages.find((p) => p.key === 'parents').title, 'Для родителей')
+  assert.equal((await call(s, me, 'PUT', '/api/admin/pages/parents', { title: '   ' })).status, 400)
+  assert.equal((await call(s, me, 'PUT', '/api/admin/pages/parents', { title: 'x'.repeat(121) })).status, 400)
+  assert.equal((await call(s, me, 'PUT', '/api/admin/pages/unknown', { title: 'X' })).status, 404)
+  assert.equal((await call(s, me, 'PUT', '/api/admin/pages/glossary', {})).status, 400, 'пустая правка — ошибка')
+  // цвет зашитого раздела менять нельзя — он часть оформления сайта
+  assert.equal((await call(s, me, 'PUT', '/api/admin/pages/parents', { color: 'red' })).status, 400)
+})
+
+test('разделы страницы: скрытие убирает раздел с сайта, показ — возвращает', async (t) => {
+  const s = await open(); t.after(() => s.close())
+  const me = await loginAs(s)
+  assert.equal((await call(s, me, 'PUT', '/api/admin/pages/handy', { hidden: true })).status, 200)
+  let pub = await (await fetch(`${s.url}/api/content`)).json()
+  assert.ok(!pub.pages.some((p) => p.key === 'handy'), 'скрытый раздел сайту не отдаётся')
+  let panel = await (await call(s, me, 'GET', '/api/admin/content')).json()
+  assert.equal(panel.pages.find((p) => p.key === 'handy').hidden, true, 'в панели раздел остаётся с пометкой')
+  assert.equal((await call(s, me, 'PUT', '/api/admin/pages/handy', { hidden: 'no' })).status, 400)
+  assert.equal((await call(s, me, 'PUT', '/api/admin/pages/handy', { hidden: false })).status, 200)
+  pub = await (await fetch(`${s.url}/api/content`)).json()
+  assert.ok(pub.pages.some((p) => p.key === 'handy'), 'раздел снова на сайте')
+})
+
+test('разделы страницы: удаление прячет раздел, окна остаются; восстановление возвращает на место', async (t) => {
+  const s = await open(); t.after(() => s.close())
+  const me = await loginAs(s)
+  await call(s, me, 'PUT', '/api/admin/pages/parents', { title: 'Для родителей' }) // переименование должно пережить удаление
+  assert.equal((await call(s, me, 'DELETE', '/api/admin/pages/parents')).status, 200)
+  let pub = await (await fetch(`${s.url}/api/content`)).json()
+  assert.ok(!pub.pages.some((p) => p.key === 'parents'), 'удалённого раздела на сайте нет')
+  let panel = await (await call(s, me, 'GET', '/api/admin/content')).json()
+  assert.deepEqual(panel.deletedPages.map((p) => p.key), ['parents'], 'раздел попал в список удалённых')
+  assert.equal(panel.deletedPages[0].title, 'Для родителей', 'название сохранено для восстановления')
+  assert.ok(panel.sections.some((x) => x.key === 'errors' && x.page === 'parents'), 'окна раздела остались в панели')
+  assert.equal((await call(s, me, 'DELETE', '/api/admin/pages/parents')).status, 404, 'дважды удалить нельзя')
+  // восстановление: раздел возвращается на своё место — первым, до «Специалистам»
+  assert.equal((await call(s, me, 'POST', '/api/admin/pages/parents/restore')).status, 200)
+  pub = await (await fetch(`${s.url}/api/content`)).json()
+  assert.deepEqual(pub.pages.map((p) => p.key), ['parents', 'specialists', 'handy', 'glossary', 'tariffs'])
+  assert.equal(pub.pages[0].title, 'Для родителей', 'переименование пережило удаление')
+  panel = await (await call(s, me, 'GET', '/api/admin/content')).json()
+  assert.deepEqual(panel.deletedPages, [], 'список удалённых опустел')
+  assert.equal((await call(s, me, 'POST', '/api/admin/pages/parents/restore')).status, 404, 'дважды восстановить нельзя')
+})
+
+test('окна: добавляются в раздел, переносится между разделами; скрытый раздел не мешает', async (t) => {
+  const s = await open(); t.after(() => s.close())
+  const me = await loginAs(s)
+  // окно сразу в «Специалистам» — раздел указывается кнопкой «+ Добавить»
+  const res = await call(s, me, 'POST', '/api/admin/content', { title: 'Частые вопросы', color: 'mint', text: 'Вопрос\nОтвет', page: 'specialists' })
+  assert.equal(res.status, 201)
+  assert.equal((await res.json()).section.page, 'specialists')
+  // без раздела — окно попадает в первый раздел страницы
+  const def = (await (await call(s, me, 'POST', '/api/admin/content', { title: 'Ещё окно', color: 'green', text: 'Текст' })).json()).section
+  assert.equal(def.page, 'parents')
+  // в несуществующий раздел добавить нельзя
+  assert.equal((await call(s, me, 'POST', '/api/admin/content', { title: 'Не туда', color: 'mint', text: 'x', page: 'na' })).status, 400)
+  assert.equal((await call(s, me, 'POST', '/api/admin/content', { title: 'Не туда', color: 'mint', text: 'x', page: 'glossary', key: 'glossary' })).status, 400)
+  // перенос между разделами
+  assert.equal((await call(s, me, 'PUT', `/api/admin/content/${def.key}`, { page: 'specialists' })).status, 200)
+  const pub = await (await fetch(`${s.url}/api/content`)).json()
+  assert.equal(pub.sections[def.key].page, 'specialists', 'сайт видит новое место окна')
+  // окно раздела, который скрыли, редактируется и ждёт своего раздела на сайте
+  assert.equal((await call(s, me, 'PUT', '/api/admin/pages/specialists', { hidden: true })).status, 200)
+  assert.equal((await call(s, me, 'PUT', `/api/admin/content/${def.key}`, { title: 'Переехавшее окно' })).status, 200)
+  assert.equal((await call(s, me, 'DELETE', `/api/admin/content/${def.key}`)).status, 200)
+})
+
+test('свой раздел: создаётся кнопкой «Добавить раздел», красится, переносится, скрывается и восстанавливается', async (t) => {
+  const s = await open(); t.after(() => s.close())
+  const me = await loginAs(s)
+  const res = await call(s, me, 'POST', '/api/admin/pages', { title: 'Родительский клуб', color: 'red' })
+  assert.equal(res.status, 201)
+  const page = (await res.json()).page
+  assert.equal(page.key, 'roditelskiy-klub', 'ключ — транслит названия')
+  assert.equal(page.custom, true)
+  // второй с тем же названием — ключ со суффиксом
+  const again = (await (await call(s, me, 'POST', '/api/admin/pages', { title: 'Родительский клуб' })).json()).page
+  assert.notEqual(again.key, page.key)
+  // занятые ключи отклоняются: разделом, окном и сайтом
+  assert.equal((await call(s, me, 'POST', '/api/admin/pages', { title: 'Клуб', key: 'parents' })).status, 400)
+  assert.equal((await call(s, me, 'POST', '/api/admin/pages', { title: 'Клуб', key: 'cases' })).status, 400)
+  assert.equal((await call(s, me, 'POST', '/api/admin/pages', { title: 'Клуб', key: 'КЛЮЧ!' })).status, 400)
+  assert.equal((await call(s, me, 'POST', '/api/admin/pages', { title: '  ' })).status, 400)
+  // цвет своего раздела менять можно, зашитого — нет
+  assert.equal((await call(s, me, 'PUT', `/api/admin/pages/${page.key}`, { color: 'tiger' })).status, 200)
+  // окно в свой раздел
+  const win = (await (await call(s, me, 'POST', '/api/admin/content', { title: 'Расписание встреч', color: 'mint', text: 'По субботам', page: page.key })).json()).section
+  assert.equal(win.page, page.key)
+  // на сайте раздел появился в конце (второй «клуб» с суффиксом — рядом)
+  const pub = await (await fetch(`${s.url}/api/content`)).json()
+  assert.deepEqual(pub.pages.map((p) => p.key), ['parents', 'specialists', 'handy', 'glossary', 'tariffs', page.key, again.key])
+  assert.equal(pub.pages.at(-2).color, '#1c6b62', 'цвет раздела — для пункта меню')
+  // перенос перетаскиванием: свой раздел встаёт первым
+  assert.equal((await call(s, me, 'PUT', '/api/admin/pages', { order: [page.key, 'parents', 'specialists', 'handy', 'glossary', 'tariffs', again.key] })).status, 200)
+  // скрытие и удаление с восстановлением
+  assert.equal((await call(s, me, 'PUT', `/api/admin/pages/${page.key}`, { hidden: true })).status, 200)
+  assert.equal((await call(s, me, 'DELETE', `/api/admin/pages/${page.key}`)).status, 200)
+  let panel = await (await call(s, me, 'GET', '/api/admin/content')).json()
+  assert.ok(panel.sections.some((x) => x.key === win.key && x.page === page.key), 'окна удалённого своего раздела сохраняются')
+  assert.equal((await call(s, me, 'POST', `/api/admin/pages/${page.key}/restore`)).status, 200)
+  panel = await (await call(s, me, 'GET', '/api/admin/content')).json()
+  assert.ok(panel.pages.some((p) => p.key === page.key && p.custom === true), 'свой раздел восстановлен')
+})
+
+test('глоссарий: термины наполняются по буквам и сразу видны на сайте', async (t) => {
+  const s = await open(); t.after(() => s.close())
+  const me = await loginAs(s)
+  // алфавит приходит панели — тот же, что на сайте
+  const body = await (await call(s, me, 'GET', '/api/admin/content')).json()
+  assert.ok(body.letters.includes('Т') && body.letters.includes('А') && !body.letters.includes('Ё'), 'алфавит как на сайте, без Ё')
+  assert.deepEqual(body.terms, { Т: [{ term: 'ТМНР', text: 'Тяжёлые и множественные нарушения развития.' }] }, 'исходный термин из зашитого списка')
+  const put = await call(s, me, 'PUT', '/api/admin/terms/%D0%9A', { terms: [{ term: 'Коммуникация', text: 'Передача информации между людьми.' }, { term: 'Ко-терапевт', text: 'Второй специалист на встрече.' }] })
+  assert.equal(put.status, 200)
+  let pub = await (await fetch(`${s.url}/api/content`)).json()
+  assert.deepEqual(pub.terms.К, [{ term: 'Коммуникация', text: 'Передача информации между людьми.' }, { term: 'Ко-терапевт', text: 'Второй специалист на встрече.' }])
+  // пустой список стирает букву
+  assert.equal((await call(s, me, 'PUT', '/api/admin/terms/%D0%9A', { terms: [] })).status, 200)
+  pub = await (await fetch(`${s.url}/api/content`)).json()
+  assert.ok(!pub.terms.К, 'буква опустела')
+  // буква не из алфавита сайта и битые термины отклоняются
+  assert.equal((await call(s, me, 'PUT', '/api/admin/terms/%D0%81', { terms: [{ term: 'x', text: 'y' }] })).status, 404, 'буквы «б» нет в алфавите сайта')
+  assert.equal((await call(s, me, 'PUT', '/api/admin/terms/%D0%9A', { terms: [{ term: 'Без текста', text: '' }] })).status, 400)
+  assert.equal((await call(s, me, 'PUT', '/api/admin/terms/%D0%9A', { terms: 'не список' })).status, 400)
+  assert.equal((await call(s, me, 'PUT', '/api/admin/terms/%D0%9A', {})).status, 400)
+})
+
+test('тарифы: панель меняет название, цену и пункты; заявка берёт цену из панели', async (t) => {
+  const s = await open(); t.after(() => s.close())
+  const me = await loginAs(s)
+  assert.equal((await call(s, me, 'PUT', '/api/admin/tariffs/full', { title: 'Полный ориентир+', price: 1200, badge: 'Новинка' })).status, 200)
+  let pub = await (await fetch(`${s.url}/api/content`)).json()
+  assert.equal(pub.tariffs.full.title, 'Полный ориентир+')
+  assert.equal(pub.tariffs.full.price, 1200)
+  assert.equal(pub.tariffs.full.badge, 'Новинка')
+  assert.equal(pub.tariffs.full.color, '#2d4b46')
+  // цена из панели, а не из заявки
+  const res = await postJson(s.url, formBody({ tariff: 'Полный ориентир+', price: 999 }))
+  assert.equal(res.status, 201)
+  const saved = JSON.parse((await fs.promises.readFile(path.join(s.config.dataDir, 'applications.jsonl'), 'utf8')).trim().split('\n').pop())
+  assert.equal(saved.price, 1200, 'сохранена цена сервера из панели')
+  assert.equal(saved.tariff.key, 'full')
+  // по-прежнему находится и по ключу
+  const res2 = await postJson(s.url, formBody({ tariff: 'full' }))
+  assert.equal(res2.status, 201)
+  // частичная правка и проверки
+  assert.equal((await call(s, me, 'PUT', '/api/admin/tariffs/full', { items: 'Первый пункт\nВторой пункт' })).status, 200)
+  assert.equal((await call(s, me, 'PUT', '/api/admin/tariffs/full', {})).status, 400)
+  assert.equal((await call(s, me, 'PUT', '/api/admin/tariffs/full', { price: 'много' })).status, 400)
+  assert.equal((await call(s, me, 'PUT', '/api/admin/tariffs/full', { price: -1 })).status, 400)
+  assert.equal((await call(s, me, 'PUT', '/api/admin/tariffs/gold', { price: 1 })).status, 404)
+  // текст раздела «Тарифы»
+  assert.equal((await call(s, me, 'PUT', '/api/admin/tariff-intro', { text: 'Новый первый абзац.\nВторой.', listTitle: 'В треке:', list: 'Раз\nДва', outro: 'Итог' })).status, 200)
+  pub = await (await fetch(`${s.url}/api/content`)).json()
+  assert.deepEqual(pub.tariffIntro.text, ['Новый первый абзац.', 'Второй.'])
+  assert.deepEqual(pub.tariffIntro.list, ['Раз', 'Два'])
+  assert.equal(pub.tariffIntro.photo, null)
+  // несуществующее фото принять нельзя
+  assert.equal((await call(s, me, 'PUT', '/api/admin/tariff-intro', { photo: '/api/media/tariffs-photo.webp' })).status, 400, 'фото ещё не загружено')
+})
+
+test('картинки: панель загружает фото раздела «Тарифы», сайт его получает; сброс возвращает сборку', async (t) => {
+  const s = await open(); t.after(() => s.close())
+  const me = await loginAs(s)
+  // 1×1 прозрачный PNG
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='
+  assert.equal((await call(s, me, 'POST', '/api/admin/media', { name: 'other', dataUrl: png })).status, 400, 'панель хранит только свои картинки')
+  const up = await call(s, me, 'POST', '/api/admin/media', { name: 'tariffs-photo', dataUrl: png })
+  assert.equal(up.status, 201)
+  const { url: mediaUrl } = await up.json()
+  assert.equal(mediaUrl, '/api/media/tariffs-photo.png')
+  assert.equal((await fetch(s.url + mediaUrl)).status, 200, 'картинка отдана сайту')
+  assert.equal((await fetch(`${s.url}/api/media/tariffs-photo.png`)).headers.get('content-type'), 'image/png')
+  // обход маски имени не проходит: и «подпапки», и зашифрованный «..» отклоняются
+  assert.equal((await fetch(`${s.url}/api/media/sub/tariffs-photo.png`)).status, 404)
+  assert.equal((await raw(s.url, { path: '/api/media/%2e%2e/applications.jsonl' })).status, 404, 'за пределы папки картинок выйти нельзя')
+  assert.equal((await call(s, me, 'PUT', '/api/admin/tariff-intro', { photo: mediaUrl })).status, 200)
+  const pub = await (await fetch(`${s.url}/api/content`)).json()
+  assert.equal(pub.tariffIntro.photo, mediaUrl)
+  // сброс: сайт снова показывает картинку из сборки
+  assert.equal((await call(s, me, 'PUT', '/api/admin/tariff-intro', { photo: null })).status, 200)
+  assert.equal((await (await fetch(`${s.url}/api/content`)).json()).tariffIntro.photo, null)
+  assert.equal((await call(s, me, 'POST', '/api/admin/media', { name: 'tariffs-photo', dataUrl: 'не картинка' })).status, 400)
+})
+
+test('вступление: блок перед «Родителям» правится и виден сайту', async (t) => {
+  const s = await open(); t.after(() => s.close())
+  const me = await loginAs(s)
+  assert.equal((await call(s, me, 'PUT', '/api/admin/intro', { hero: 'Первый абзац.\nВторой абзац.', promo: 'Текст с **выделением**.' })).status, 200)
+  const pub = await (await fetch(`${s.url}/api/content`)).json()
+  assert.deepEqual(pub.intro.hero, ['Первый абзац.', 'Второй абзац.'])
+  assert.deepEqual(pub.intro.promo, ['Текст с **выделением**.'])
+  assert.equal((await call(s, me, 'PUT', '/api/admin/intro', { hero: '   ' })).status, 400)
+  assert.equal((await call(s, me, 'PUT', '/api/admin/intro', {})).status, 400)
+  // по умолчанию — тексты сайта
+  const s2 = await open(); t.after(() => s2.close())
+  const pub2 = await (await fetch(`${s2.url}/api/content`)).json()
+  assert.ok(pub2.intro.hero[0].startsWith('**Сезонный трек'), 'маркер выделения сохраняется для сайта')
+})
+
+test('политика ПДн: правится из панели и сразу видна на странице /privacy.html', async (t) => {
+  const s = await open(); t.after(() => s.close())
+  const me = await loginAs(s)
+  const before = await fetch(`${s.url}/privacy.html`)
+  assert.equal(before.status, 200)
+  assert.match(before.headers.get('content-type'), /text\/html/)
+  const beforeHtml = await before.text()
+  assert.ok(beforeHtml.includes('Федеральным законом'), 'исходная политика — как на статичной странице')
+  const put = await call(s, me, 'PUT', '/api/admin/privacy', {
+    lead: 'Обновлённая политика',
+    sections: [{ h: '1. Тестовый пункт', p: ['Абзац один.', '- пункт списка;', '- ещё пункт;'] }],
+  })
+  assert.equal(put.status, 200)
+  const html = await (await fetch(`${s.url}/privacy.html`)).text()
+  assert.ok(html.includes('Обновлённая политика'))
+  assert.ok(html.includes('Тестовый пункт'))
+  assert.ok(html.includes('<li>пункт списка;</li>'), 'строки с «- » становятся пунктами списка')
+  assert.ok(!html.includes('Федеральным законом'), 'старый текст ушёл')
+  // чужой HTML не исполняется
+  await call(s, me, 'PUT', '/api/admin/privacy', { lead: '<script>alert(1)</script>', sections: [{ h: '2. Экран', p: ['<img src=x onerror=alert(1)>'] }] })
+  const hard = await (await fetch(`${s.url}/privacy.html`)).text()
+  assert.ok(!hard.includes('<script>alert(1)</script>'), 'скрипт экранирован')
+  assert.ok(hard.includes('&lt;script&gt;'))
+  // проверки
+  assert.equal((await call(s, me, 'PUT', '/api/admin/privacy', { sections: [{ h: '', p: ['x'] }] })).status, 400)
+  assert.equal((await call(s, me, 'PUT', '/api/admin/privacy', { sections: 'не список' })).status, 400)
+  assert.equal((await call(s, me, 'PUT', '/api/admin/privacy', {})).status, 400)
+})
+
+test('разделы страницы: правки переживают перезапуск сервера', async (t) => {
+  const dir = tmpDir('content-pages-persist-')
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
+  const s = await startApp({ env: env(), dataDir: dir }); t.after(() => s.close())
+  const me = await loginAs(s)
+  await call(s, me, 'POST', '/api/admin/pages', { title: 'Клуб', color: 'tiger' })
+  await call(s, me, 'PUT', '/api/admin/pages', { order: ['specialists', 'parents', 'handy', 'glossary', 'tariffs', 'klub'] })
+  await call(s, me, 'PUT', '/api/admin/pages/glossary', { title: 'Словарь' })
+  await call(s, me, 'DELETE', '/api/admin/pages/tariffs')
+  await call(s, me, 'PUT', '/api/admin/terms/%D0%90', { terms: [{ term: 'Апраксия', text: 'Нарушение произвольных движений.' }] })
+  await call(s, me, 'PUT', '/api/admin/intro', { hero: 'Своё вступление.' })
+  await call(s, me, 'PUT', '/api/admin/tariffs/full', { price: 999 })
+  await s.app.content.flush()
+  const reborn = await startApp({ env: env(), dataDir: dir }); t.after(() => reborn.close())
+  const pub = await (await fetch(`${reborn.url}/api/content`)).json()
+  assert.deepEqual(pub.pages.map((p) => p.key), ['specialists', 'parents', 'handy', 'glossary', 'klub'], 'свой раздел пережил перезапуск')
+  assert.equal(pub.pages.find((p) => p.key === 'glossary').title, 'Словарь')
+  assert.deepEqual(pub.terms.А, [{ term: 'Апраксия', text: 'Нарушение произвольных движений.' }])
+  assert.deepEqual(pub.intro.hero, ['Своё вступление.'])
+  assert.equal(pub.tariffs.full.price, 999)
+  const panel = await (await call(reborn, await loginAs(reborn), 'GET', '/api/admin/content')).json()
+  assert.deepEqual(panel.deletedPages.map((p) => p.key), ['tariffs'], 'удалённый раздел не вернулся после перезапуска')
+  assert.equal(panel.deletedPages[0].title, 'Тарифы')
+  assert.ok(panel.pages.find((p) => p.key === 'klub').custom === true)
+})
+
 // ───────── форма входа ─────────
 
 test('форма входа: «показать пароль» не отправляет форму и доступна с клавиатуры; кнопка возврата на сайт — сверху', () => {

@@ -6,6 +6,9 @@ import { explainEmail, normalizeEmail } from '../shared/email.js'
 
 const NAME_MAX = 100
 const COMMENT_MAX = 2000
+// страница политики обработки персональных данных (лежит в public/, открывается в новой вкладке:
+// переход по ссылке не должен потерять уже заполненную форму)
+const PRIVACY_URL = `${import.meta.env.BASE_URL}privacy.html`
 
 // Проверки полей: '' — всё в порядке, иначе текст, который показывается под полем.
 // Адрес проверяется тем же кодом, что и на сервере (shared/email.js), поэтому форму нельзя обойти прямым запросом.
@@ -31,9 +34,10 @@ const flag = (id, error) => ({ 'aria-invalid': error ? 'true' : undefined, 'aria
 
 // Окно записи: тариф можно выбрать прямо здесь (переключатель-«радио»),
 // а если открыли кнопкой у конкретной карточки — он уже выбран.
-export default function EnrollDialog({ tariff, onClose }) {
-  const [tariffKey, setTariffKey] = useState(TARIFFS[tariff] ? tariff : Object.keys(TARIFFS)[0])
-  const t = TARIFFS[tariffKey]
+// tariffs — список тарифов с сервера (правится в панели); без сервера — зашитый из content.js
+export default function EnrollDialog({ tariff, tariffs = TARIFFS, onClose }) {
+  const [tariffKey, setTariffKey] = useState(tariffs[tariff] ? tariff : Object.keys(tariffs)[0])
+  const t = tariffs[tariffKey]
   const [status, setStatus] = useState('idle') // idle | sending | done
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
@@ -123,7 +127,7 @@ export default function EnrollDialog({ tariff, onClose }) {
         <form className="form" onSubmit={submit} noValidate onPointerDownCapture={onPress} onPointerUpCapture={onRelease} onPointerCancelCapture={onRelease}>
           <fieldset className="tariff-picker">
             <legend>Выберите тариф</legend>
-            {Object.entries(TARIFFS).map(([key, tr]) => (
+            {Object.entries(tariffs).map(([key, tr]) => (
               <label key={key} className={`tp-item${key === tariffKey ? ' picked' : ''}`} style={{ '--tc': tr.color }}>
                 <input type="radio" name="tariff" value={key} checked={key === tariffKey} onChange={() => setTariffKey(key)} />
                 <span className="tp-check" aria-hidden="true" />
@@ -149,7 +153,7 @@ export default function EnrollDialog({ tariff, onClose }) {
           </Field>
           <Field id="enroll-consent" error={errors.consent}>
             <label className="consent">
-              <input type="checkbox" name="consent" aria-required="true" onChange={(e) => check('consent', e.target)} {...flag('enroll-consent', errors.consent)} /> Согласен(на) на обработку персональных данных
+              <input type="checkbox" name="consent" aria-required="true" onChange={(e) => check('consent', e.target)} {...flag('enroll-consent', errors.consent)} /> <span>Согласен с обработкой моих персональных данных — <a href={PRIVACY_URL} target="_blank" rel="noopener">политика обработки персональных данных</a></span>
             </label>
           </Field>
           {failure && <p role="alert" className="err">{failure}</p>}

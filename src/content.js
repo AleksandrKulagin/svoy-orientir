@@ -4,14 +4,15 @@ export const GLOSSARY_COLOR = COLORS.green
 
 const SOON = 'Материалы раздела готовятся — скоро они появятся здесь.'
 
-// Тексты окон — заполняйте здесь
+// Тексты окон — заполняйте здесь. page — раздел страницы, в котором лежит окно
+// (переносится в панели); окно открывается папкой своего раздела
 export const SECTIONS = {
-  diag: { title: 'Входной диагностический тест', color: COLORS.green, text: [SOON] },
-  cases: { title: 'Клинические кейсы', color: COLORS.green, text: [SOON] },
-  errors: { title: 'Ошибки родителя в начале обучения', color: COLORS.cactus, text: [SOON] },
-  myths: { title: 'Мифы про неговорящих', color: COLORS.cactus, text: [SOON] },
-  micro: { title: 'Микрошаги к самостоятельности', color: COLORS.red, text: [SOON] },
-  video: { title: 'Видео', color: COLORS.red, text: ['Видеоматериалы скоро появятся здесь.'] },
+  diag: { title: 'Входной диагностический тест', color: COLORS.green, text: [SOON], page: 'specialists' },
+  cases: { title: 'Клинические кейсы', color: COLORS.green, text: [SOON], page: 'specialists' },
+  errors: { title: 'Ошибки родителя в начале обучения', color: COLORS.cactus, text: [SOON], page: 'parents' },
+  myths: { title: 'Мифы про неговорящих', color: COLORS.cactus, text: [SOON], page: 'parents' },
+  micro: { title: 'Микрошаги к самостоятельности', color: COLORS.red, text: [SOON], page: 'handy' },
+  video: { title: 'Видео', color: COLORS.red, text: ['Видеоматериалы скоро появятся здесь.'], page: 'handy' },
 }
 
 // Термины по буквам: { Т: [{ term: 'ТМНР', text: '…' }] }
@@ -19,17 +20,34 @@ export const TERMS = {
   Т: [{ term: 'ТМНР', text: 'Тяжёлые и множественные нарушения развития.' }],
 }
 
+// Разделы страницы: порядок блоков на сайте, названия в меню и фирменные цвета.
+// Панель администратора может менять их местами, скрывать, переименовывать,
+// удалять и добавлять свои — сайт подхватывает настройки с сервера (GET /api/content);
+// без сервера работает этот список. Окна, добавленные в панели, живут внутри
+// любого раздела — у каждого раздела внизу есть кнопка «+ Добавить».
+export const PAGES = [
+  { key: 'parents', title: 'Родителям', color: COLORS.cactus },
+  { key: 'specialists', title: 'Специалистам', color: COLORS.green },
+  { key: 'handy', title: 'Подручный', color: COLORS.red },
+  { key: 'glossary', title: 'Глоссарий', color: COLORS.green },
+  { key: 'tariffs', title: 'Тарифы', color: COLORS.tiger },
+]
+
 export const TARIFFS = {
   intro: { title: 'Первый ориентир', color: COLORS.green, price: 0 },
   full: { title: 'Полный ориентир', color: COLORS.tiger, price: 799 },
-  supervision: { title: 'Супервизионный ориентир специалисту', color: COLORS.red, price: 799 },
+  supervision: { title: 'Супервизионный ориентир специалисту', color: COLORS.red, price: 1299 },
 }
 
 // Подвал страницы: логотип, навигация и контакты. Тексты и ссылки — здесь, чтобы их было легко менять.
 export const FOOTER = {
   blurb: 'Сезонный трек для родителей детей с ТМНР',
   email: 'info@svoj-orientir.ru',
-  phone: '+7 (495) 123-45-67',
+  emailLabel: 'Электронная почта',
+  // TODO: поставьте сюда ссылку на соцсети (Telegram, VK и т.п.) — пока ведёт на верх страницы
+  socialUrl: '#',
+  socialLabel: 'Социальные сети',
+  privacy: 'Политика обработки персональных данных',
   copyright: '© 2026 «Свой ориентир». Сезонный трек для родителей детей с ТМНР.',
 }
 

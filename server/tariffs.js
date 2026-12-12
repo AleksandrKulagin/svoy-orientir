@@ -4,7 +4,7 @@
 export const TARIFFS = {
   intro: { title: 'Первый ориентир', price: 0 },
   full: { title: 'Полный ориентир', price: 799 },
-  supervision: { title: 'Супервизионный ориентир специалисту', price: 799 },
+  supervision: { title: 'Супервизионный ориентир специалисту', price: 1299 },
 }
 
 const norm = (s) => String(s).normalize('NFC').trim().toLowerCase()

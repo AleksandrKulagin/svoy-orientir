@@ -2,13 +2,27 @@
 //
 //   POST /api/enroll                      приём заявки с формы «Записаться» (то, что шлёт src/api.js)
 //   GET  /api/health                      проверка «сервер жив» (для хостинга/мониторинга)
+//   GET  /api/content                     тексты окон, разделы, термины, тарифы и вступление для сайта
+//   GET  /privacy.html                    страница политики ПДн — текст правится в панели
+//   GET  /api/media/:файл                 картинки, загруженные в панели (например, фото в «Тарифах»)
 //   /admin                                админ-панель в браузере (вход по логину и паролю из .env)
 //   POST /api/admin/login | logout        вход и выход (cookie-сессия); GET /api/admin/session — кто я
 //   GET  /api/admin/applications[.csv]    список заявок (JSON / Excel) с поиском и фильтрами; GET …/stats — сводка
 //   PATCH | DELETE /api/admin/applications/:id   сменить статус и заметку / удалить насовсем
+//   GET|POST /api/admin/content           окна разделов: список и добавление; PUT | DELETE …/:key — правка и удаление
+//   GET|POST /api/admin/pages             разделы страницы: список вместе с окнами; POST — «Добавить раздел»
+//   PUT /api/admin/pages                  порядок разделов страницы (перетаскивание в панели)
+//   PUT | DELETE /api/admin/pages/:key    переименование, скрытие и цвет / удаление раздела; POST …/:key/restore — восстановить
+//   PUT /api/admin/terms/:буква          термины глоссария по букве
+//   PUT /api/admin/tariffs/:ключ         карточка тарифа: название, цена, описание, пункты, плашка
+//   PUT /api/admin/tariff-intro          текст и картинка в разделе «Тарифы» до карточек
+//   POST /api/admin/media                 загрузка картинки (base64 data-URL)
+//   PUT /api/admin/intro                  блок перед «Родителям»: вступление и текст с фотографиями
+//   PUT /api/admin/privacy               политика обработки персональных данных
 //   всё остальное                         файлы сайта из папки dist
 // Админские адреса работают только когда в .env задан ADMIN_PASSWORD. Для скриптов GET-запросы принимают и Basic-авторизацию.
 import crypto from 'node:crypto'
+import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createStore } from './store.js'
@@ -18,7 +32,8 @@ import { createStatic } from './static.js'
 import { createSessions } from './sessions.js'
 import { STATUSES, isStatus } from './statuses.js'
 import { validateEnrollment, cleanNote } from './validate.js'
-import { TARIFFS } from './tariffs.js'
+import { createContentStore } from './content.js'
+import { renderPrivacyHTML } from './privacy.js'
 
 class HttpError extends Error {
   constructor(status, code, message) { super(message || code); this.status = status; this.code = code }
@@ -53,6 +68,7 @@ export function createApp(config, { fetchImpl } = {}) {
 
   const log = (level, msg) => { if (!config.silent) console[level === 'error' ? 'error' : level === 'warn' ? 'warn' : 'log'](`${new Date().toISOString()} [${level}] ${msg}`) }
   const store = createStore(config.dataDir)
+  const content = createContentStore(config.dataDir)
   const notifier = createNotifier(config, { log, fetchImpl })
   const serveStatic = createStatic(config.distDir)
   const enrollLimiter = createLimiter(config.enrollLimit)
@@ -111,16 +127,15 @@ export function createApp(config, { fetchImpl } = {}) {
     if (!gate.allowed) return send(res, 429, { ok: false, error: 'too_many_requests', message: 'Слишком много заявок. Попробуйте чуть позже.' }, { ...cors, 'Retry-After': gate.retryAfter })
 
     const body = await readJson(req)
-    const checked = validateEnrollment(body)
+    const checked = validateEnrollment(body, (v) => content.findTariff(v))
     if (!checked.ok) return send(res, 400, { ok: false, error: 'validation', fields: checked.errors }, cors)
 
     const { name, contact, comment, tariff } = checked.value
-    const current = TARIFFS[tariff.key]
-    if (checked.clientPrice !== null && checked.clientPrice !== current.price) {
-      log('warn', `цена в заявке (${checked.clientPrice}) не совпадает с ценой сервера (${current.price}) для «${tariff.title}» — сайт собран со старым списком тарифов?`)
+    if (checked.clientPrice !== null && checked.clientPrice !== tariff.price) {
+      log('warn', `цена в заявке (${checked.clientPrice}) не совпадает с ценой сервера (${tariff.price}) для «${tariff.title}» — сайт собран со старым списком тарифов?`)
     }
     const now = new Date().toISOString()
-    const saved = await store.add({ createdAt: now, name, contact, comment, tariff: { key: tariff.key, title: tariff.title }, price: current.price, consent: true, consentAt: now })
+    const saved = await store.add({ createdAt: now, name, contact, comment, tariff: { key: tariff.key, title: tariff.title }, price: tariff.price, consent: true, consentAt: now })
     log('log', `заявка №${saved.id}: ${tariff.key}`) // в лог — только номер и тариф, без персональных данных
     notifier.notify(saved)  // не ждём: ответ пользователю не должен зависеть от Telegram
     return send(res, 201, { ok: true, id: saved.id }, cors)
@@ -185,7 +200,8 @@ export function createApp(config, { fetchImpl } = {}) {
     user: s.user,
     csrf: s.csrf,
     statuses: Object.entries(STATUSES).map(([key, label]) => ({ key, label })),
-    tariffs: Object.entries(TARIFFS).map(([key, t]) => ({ key, title: t.title, price: t.price })),
+    // тарифы — из хранилища контента: панель могла переименовать или поменять цены
+    tariffs: content.listTariffs().map((t) => ({ key: t.key, title: t.title, price: t.price })),
   })
 
   async function login(req, res) {
@@ -211,7 +227,7 @@ export function createApp(config, { fetchImpl } = {}) {
     const status = url.searchParams.get('status') || ''
     const tariff = url.searchParams.get('tariff') || ''
     if (status && !isStatus(status)) throw new HttpError(400, 'bad_filter', 'Неизвестный статус')
-    if (tariff && !TARIFFS[tariff]) throw new HttpError(400, 'bad_filter', 'Неизвестный тариф')
+    if (tariff && !content.findTariff(tariff)) throw new HttpError(400, 'bad_filter', 'Неизвестный тариф')
     return { q, status, tariff }
   }
 
@@ -309,6 +325,159 @@ export function createApp(config, { fetchImpl } = {}) {
       throw new HttpError(405, 'method_not_allowed')
     }
 
+    // ───────── разделы сайта: правка и добавление из панели ─────────
+    if (pathname === '/api/admin/content') {
+      if (req.method === 'GET') {
+        if (!authorize(req, res)) return
+        return send(res, 200, {
+          ok: true, palette: content.palette(), sections: content.list(), pages: content.pageList(), deletedPages: content.deletedList(),
+          letters: content.letters(), terms: content.publicTerms(), tariffs: content.listTariffs(),
+          tariffIntro: content.publicTariffIntro(), intro: content.publicIntro(), privacy: content.privacyDoc(),
+        })
+      }
+      if (req.method === 'POST') {
+        if (!authorize(req, res, { write: true })) return
+        const r = await content.create(await readJson(req))
+        if (!r.ok) return send(res, 400, { ok: false, error: 'validation', fields: r.errors })
+        log('log', `добавлено окно «${r.section.title}» (${r.section.key}) в раздел «${r.section.page}»`)
+        return send(res, 201, { ok: true, section: r.section })
+      }
+      throw new HttpError(405, 'method_not_allowed')
+    }
+
+    const sectionOne = /^\/api\/admin\/content\/([a-z][a-z0-9-]{1,40})$/.exec(pathname)
+    if (sectionOne) {
+      const key = sectionOne[1]
+      if (req.method === 'PUT') {
+        if (!authorize(req, res, { write: true })) return
+        const r = await content.update(key, await readJson(req))
+        if (r.notFound) throw new HttpError(404, 'not_found', 'Раздел не найден')
+        if (!r.ok) return send(res, 400, { ok: false, error: 'validation', fields: r.errors })
+        log('log', `изменено окно «${r.section.title}» (${key})`)
+        return send(res, 200, { ok: true, section: r.section })
+      }
+      if (req.method === 'DELETE') {
+        if (!authorize(req, res, { write: true })) return
+        const r = await content.remove(key)
+        if (r.notFound) throw new HttpError(404, 'not_found', 'Раздел не найден')
+        if (!r.ok) return send(res, 400, { ok: false, error: 'validation', fields: r.errors })
+        log('log', `удалено окно (${key})`)
+        return send(res, 200, { ok: true })
+      }
+      throw new HttpError(405, 'method_not_allowed')
+    }
+
+    // ───────── глоссарий, тарифы, вступление, политика и картинки ─────────
+    const termsOne = /^\/api\/admin\/terms\/(.{1,3})$/.exec(decodeURIComponent(pathname))
+    if (termsOne) {
+      if (req.method !== 'PUT') throw new HttpError(405, 'method_not_allowed')
+      if (!authorize(req, res, { write: true })) return
+      const r = await content.updateTerms(termsOne[1], await readJson(req))
+      if (r.notFound) throw new HttpError(404, 'not_found', 'Такой буквы в алфавите сайта нет')
+      if (!r.ok) return send(res, 400, { ok: false, error: 'validation', fields: r.errors })
+      log('log', `обновлены термины глоссария: «${termsOne[1]}» (${r.terms.length})`)
+      return send(res, 200, { ok: true, letter: termsOne[1], terms: r.terms })
+    }
+
+    const tariffOne = /^\/api\/admin\/tariffs\/([a-z][a-z0-9-]{1,40})$/.exec(pathname)
+    if (tariffOne) {
+      if (req.method !== 'PUT') throw new HttpError(405, 'method_not_allowed')
+      if (!authorize(req, res, { write: true })) return
+      const r = await content.updateTariff(tariffOne[1], await readJson(req))
+      if (r.notFound) throw new HttpError(404, 'not_found', 'Такого тарифа нет')
+      if (!r.ok) return send(res, 400, { ok: false, error: 'validation', fields: r.errors })
+      log('log', `изменён тариф «${r.tariff.title}» (${r.tariff.key})`)
+      return send(res, 200, { ok: true, tariff: r.tariff })
+    }
+
+    if (pathname === '/api/admin/tariff-intro') {
+      if (req.method !== 'PUT') throw new HttpError(405, 'method_not_allowed')
+      if (!authorize(req, res, { write: true })) return
+      const r = await content.updateTariffIntro(await readJson(req))
+      if (!r.ok) return send(res, 400, { ok: false, error: 'validation', fields: r.errors })
+      log('log', `изменён текст раздела «Тарифы»${r.tariffIntro.photo ? ' (своё фото)' : ''}`)
+      return send(res, 200, { ok: true, tariffIntro: r.tariffIntro })
+    }
+
+    if (pathname === '/api/admin/media') {
+      if (req.method !== 'POST') throw new HttpError(405, 'method_not_allowed')
+      if (!authorize(req, res, { write: true })) return
+      const body = await readJson(req)
+      const r = await content.saveMedia(String(body?.name || ''), body?.dataUrl)
+      if (!r.ok) return send(res, 400, { ok: false, error: 'validation', fields: r.errors })
+      log('log', `загружена картинка ${r.url} (${Math.round((Buffer.byteLength(String(body?.dataUrl || '')) * 3) / 4 / 1024)} КБ)`)
+      return send(res, 201, { ok: true, url: r.url })
+    }
+
+    if (pathname === '/api/admin/intro') {
+      if (req.method !== 'PUT') throw new HttpError(405, 'method_not_allowed')
+      if (!authorize(req, res, { write: true })) return
+      const r = await content.updateIntro(await readJson(req))
+      if (!r.ok) return send(res, 400, { ok: false, error: 'validation', fields: r.errors })
+      log('log', 'изменён блок перед «Родителям»')
+      return send(res, 200, { ok: true, intro: r.intro })
+    }
+
+    if (pathname === '/api/admin/privacy') {
+      if (req.method !== 'PUT') throw new HttpError(405, 'method_not_allowed')
+      if (!authorize(req, res, { write: true })) return
+      const r = await content.updatePrivacy(await readJson(req))
+      if (!r.ok) return send(res, 400, { ok: false, error: 'validation', fields: r.errors })
+      log('log', 'изменена политика обработки персональных данных')
+      return send(res, 200, { ok: true, privacy: r.privacy })
+    }
+
+    // ───────── разделы страницы: порядок, названия, скрытие, удаление и восстановление ─────────
+    const pageRestore = /^\/api\/admin\/pages\/([a-z][a-z0-9-]{1,40})\/restore$/.exec(pathname)
+    if (pageRestore) {
+      if (req.method !== 'POST') throw new HttpError(405, 'method_not_allowed')
+      if (!authorize(req, res, { write: true })) return
+      const r = await content.restorePage(pageRestore[1])
+      if (r.notFound) throw new HttpError(404, 'not_found', 'Раздел не найден среди удалённых')
+      log('log', `раздел страницы восстановлен (${r.page.key})`)
+      return send(res, 200, { ok: true, page: r.page })
+    }
+
+    if (pathname === '/api/admin/pages') {
+      if (req.method === 'PUT') {
+        if (!authorize(req, res, { write: true })) return
+        const r = await content.reorderPages(await readJson(req))
+        if (!r.ok) return send(res, 400, { ok: false, error: 'validation', fields: r.errors })
+        log('log', 'изменён порядок разделов страницы')
+        return send(res, 200, { ok: true, pages: r.pages })
+      }
+      if (req.method === 'POST') { // «Добавить раздел» в панели
+        if (!authorize(req, res, { write: true })) return
+        const r = await content.createPage(await readJson(req))
+        if (!r.ok) return send(res, 400, { ok: false, error: 'validation', fields: r.errors })
+        log('log', `добавлен раздел страницы «${r.page.title}» (${r.page.key})`)
+        return send(res, 201, { ok: true, page: r.page })
+      }
+      throw new HttpError(405, 'method_not_allowed')
+    }
+
+    const pageOne = /^\/api\/admin\/pages\/([a-z][a-z0-9-]{1,40})$/.exec(pathname)
+    if (pageOne) {
+      const key = pageOne[1]
+      if (req.method === 'PUT') {
+        if (!authorize(req, res, { write: true })) return
+        const r = await content.updatePage(key, await readJson(req))
+        if (r.notFound) throw new HttpError(404, 'not_found', 'Раздел страницы не найден')
+        if (!r.ok) return send(res, 400, { ok: false, error: 'validation', fields: r.errors })
+        log('log', `изменён раздел страницы (${key})`)
+        return send(res, 200, { ok: true, page: r.page })
+      }
+      if (req.method === 'DELETE') {
+        if (!authorize(req, res, { write: true })) return
+        const r = await content.removePage(key)
+        if (r.notFound) throw new HttpError(404, 'not_found', 'Раздел страницы не найден')
+        if (!r.ok) return send(res, 400, { ok: false, error: 'validation', fields: r.errors })
+        log('log', `раздел страницы удалён (${key})`)
+        return send(res, 200, { ok: true })
+      }
+      throw new HttpError(405, 'method_not_allowed')
+    }
+
     throw new HttpError(404, 'not_found')
   }
 
@@ -316,6 +485,29 @@ export function createApp(config, { fetchImpl } = {}) {
     if (pathname === '/api/health') {
       if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'method_not_allowed')
       return send(res, 200, { ok: true, time: new Date().toISOString() })
+    }
+    if (pathname === '/api/content') {
+      if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'method_not_allowed')
+      return send(res, 200, {
+        ok: true,
+        sections: content.publicAll(), pages: content.publicPages(),
+        terms: content.publicTerms(), tariffs: content.publicTariffs(),
+        tariffIntro: content.publicTariffIntro(), intro: content.publicIntro(),
+      }, corsHeaders(req))
+    }
+    if (pathname === '/api/media') {
+      throw new HttpError(405, 'method_not_allowed')
+    }
+    const mediaOne = /^\/api\/media\/([a-z0-9-]{1,40}\.(?:png|jpe?g|webp|gif))$/.exec(pathname)
+    if (mediaOne) {
+      // картинки панели — публичные, как и все картинки сайта: адрес их и не угадать
+      const found = content.mediaFile(mediaOne[1])
+      if (!found) throw new HttpError(404, 'not_found', 'Картинки нет')
+      const etag = `W/"${found.size.toString(16)}-${Math.floor(found.mtimeMs).toString(16)}"`
+      if (req.headers['if-none-match'] === etag) return res.writeHead(304, { ETag: etag }).end()
+      const buf = fs.readFileSync(found.file)
+      res.writeHead(200, { 'Content-Type': found.type, 'Content-Length': found.size, 'Cache-Control': 'no-cache', ETag: etag })
+      return req.method === 'HEAD' ? res.end() : res.end(buf)
     }
     if (pathname === '/api/enroll') {
       if (req.method === 'OPTIONS') { // предварительный запрос браузера при отправке с другого адреса (CORS)
@@ -338,13 +530,21 @@ export function createApp(config, { fetchImpl } = {}) {
       const pathname = url.pathname
       if (pathname === '/api' || pathname.startsWith('/api/')) return await api(req, res, pathname, url)
       if (pathname === '/admin' || pathname.startsWith('/admin/')) return await adminPage(req, res, pathname)
+      // страница политики: текст правится в панели, поэтому отдаём её из хранилища,
+      // а не из собранной папки (без сервера сайт отдаёт статичный public/privacy.html)
+      if (pathname === '/privacy.html' && (req.method === 'GET' || req.method === 'HEAD')) {
+        const html = renderPrivacyHTML(content.privacyDoc())
+        const buf = Buffer.from(html)
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': buf.length, 'Cache-Control': 'no-cache', 'X-Robots-Tag': 'noindex' })
+        return req.method === 'HEAD' ? res.end() : res.end(buf)
+      }
       if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'method_not_allowed')
       return await serveStatic(req, res, pathname)
     } catch (err) {
       if (res.headersSent) return res.destroy()
       const status = err instanceof HttpError ? err.status : 500
       if (status === 500) log('error', `необработанная ошибка: ${err?.stack || err}`)
-      const extra = status === 405 ? { Allow: req.url?.startsWith('/api/enroll') ? 'POST, OPTIONS' : req.url?.startsWith('/api/admin/') ? 'GET, HEAD, POST, PATCH, DELETE' : 'GET, HEAD' } : status === 413 ? { Connection: 'close' } : {}
+      const extra = status === 405 ? { Allow: req.url?.startsWith('/api/enroll') ? 'POST, OPTIONS' : req.url?.startsWith('/api/admin/') ? 'GET, HEAD, POST, PUT, PATCH, DELETE' : 'GET, HEAD' } : status === 413 ? { Connection: 'close' } : {}
       const asApi = req.url?.startsWith('/api')
       return asApi
         ? send(res, status, { ok: false, error: err instanceof HttpError ? err.code : 'internal_error', ...(err instanceof HttpError && err.message !== err.code ? { message: err.message } : {}) }, { ...corsHeaders(req), ...extra })
@@ -352,5 +552,5 @@ export function createApp(config, { fetchImpl } = {}) {
     }
   }
 
-  return { handler, store, channels: notifier.channels, stop: () => { enrollLimiter.stop(); authLimiter.stop(); sessions.stop() } }
+  return { handler, store, content, channels: notifier.channels, stop: () => { enrollLimiter.stop(); authLimiter.stop(); sessions.stop() } }
 }

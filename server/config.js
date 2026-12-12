@@ -49,7 +49,9 @@ export function loadConfig(env = process.env, root = ROOT) {
     // Защита админки от подбора пароля: не больше N неудачных входов с одного IP за окно
     authLimit: { max: 10, windowMs: 15 * 60_000 },
 
-    maxBodyBytes: 16 * 1024,
+    // лимит тела поднят ради картинок из панели (base64 ≈ +33% к размеру файла; сама
+    // картинка проверяется на 3 МБ). Заявка — пара килобайт, спам и так ограничен лимитом
+    maxBodyBytes: 4.5 * 1024 * 1024,
     timeZone: env.TIMEZONE || 'Europe/Moscow', // для даты в CSV
     silent: false,
   }
