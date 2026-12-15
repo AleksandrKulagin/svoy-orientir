@@ -18,7 +18,7 @@ import PrivacyPage from './components/PrivacyPage.jsx'
 import { useSiteContent } from './hooks/useSiteContent.js'
 import { useScrollSpy } from './hooks/useScrollSpy.js'
 import { useMobileMenu } from './hooks/useMobileMenu.js'
-import { navFromPages, HOME } from './data/constants.js'
+import { navFromPages, HOME } from './src/data/constants.js'
 
 // адрес без расширения, оканчивающийся на «/privacy» (с учётом base из Vite) — страница политики
 const isPrivacyPath = () => {
