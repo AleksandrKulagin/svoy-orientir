@@ -42,14 +42,14 @@ test('валидация: очищает пробелы и управляющи�
 
   const bad = validateEnrollment({ name: '', contact: 'xx', consent: '', tariff: '??', comment: 5 })
   assert.equal(bad.ok, false)
-  assert.deepEqual(Object.keys(bad.errors).sort(), ['comment', 'consent', 'contact', 'name', 'tariff'])
+  assert.deepEqual(Object.keys(bad.errors).sort(), ['comment', 'contact', 'name', 'tariff'])
 
   for (const body of [null, [], 'строка', 42]) assert.equal(validateEnrollment(body).ok, false)
-  assert.equal(validateEnrollment(formBody({ name: 'я'.repeat(101) })).ok, false)
-  assert.equal(validateEnrollment(formBody({ comment: 'я'.repeat(2001) })).ok, false)
+  assert.equal(validateEnrollment(formBody({ name: 'я'.repeat(61) })).ok, false, 'имя длиннее 60 символов не проходит')
+  assert.equal(validateEnrollment(formBody({ comment: 'я'.repeat(501) })).ok, false, 'комментарий длиннее 500 символов не проходит')
   assert.equal(validateEnrollment(formBody({ comment: undefined })).ok, true)
-  assert.equal(validateEnrollment(formBody({ consent: true })).ok, true)
-  assert.equal(validateEnrollment(formBody({ consent: false })).ok, false)
+  assert.equal(validateEnrollment(formBody({ consent: false })).ok, true, 'согласие на ПДн больше не спрашивается флажком в форме')
+  assert.equal(validateEnrollment(formBody({})).ok, true, 'заявка без поля consent проходит')
 })
 
 // ───────── приём заявок ─────────
@@ -90,7 +90,7 @@ test('тариф можно указать ключом; бесплатный т
 test('ошибки проверки: 400 и список полей, в хранилище ничего не попадает', async (t) => {
   const s = await startApp({ tweak: (c) => { c.enrollLimit.max = 100 } }); t.after(() => s.close())
   const cases = [
-    [{ name: '' }, 'name'], [{ contact: 'привет' }, 'contact'], [{ consent: undefined }, 'consent'], [{ tariff: 'Золотой' }, 'tariff'],
+    [{ name: '' }, 'name'], [{ contact: 'привет' }, 'contact'], [{ tariff: 'Золотой' }, 'tariff'],
   ]
   for (const [over, field] of cases) {
     const res = await postJson(s.url, formBody(over))
@@ -213,11 +213,13 @@ test('CSV: BOM, разделитель «;», защита от формул, т
   assert.match(res.headers['content-disposition'], /attachment; filename="applications-\d{4}-\d{2}-\d{2}\.csv"/)
   assert.deepEqual([...res.body.subarray(0, 3)], [0xef, 0xbb, 0xbf], 'в начале файла должен быть BOM — без него Excel покажет кракозябры')
   const text = res.body.toString('utf8')
-  assert.ok(text.startsWith('\uFEFF№;Дата;Тариф;Цена, ₽;Имя;Контакт;Комментарий;Статус;Заметка;Согласие на ПДн\r\n'))
+  assert.ok(text.startsWith('\uFEFF№;Дата;Тариф;Цена, ₽;Имя;Контакт;Комментарий;Статус;Заметка\r\n'), 'колонки согласия на ПДн в выгрузке больше нет')
   assert.ok(text.includes('"\'=HYPERLINK(""http://evil"",""клик"")"'), 'формула должна быть обезврежена апострофом')
   assert.ok(text.includes('"Строка 1\nСтрока 2; с ""кавычками"""'))
-  assert.match(text, /;Мария;\+7 \(495\) 123-45-67;/)
-  assert.match(text, /\r\n2;\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2};Полный ориентир;799;Мария;/)
+  // «Имя» и «Тариф» — шириной с самый длинный тариф списка («Полный ориентир», 15 символов):
+  // ячейки добиваются пробелами до одной ширины
+  assert.match(text, /;Мария {10};\+7 \(495\) 123-45-67;/)
+  assert.match(text, /\r\n2;\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2};Полный ориентир;799;Мария {10};/)
 })
 
 test('csvCell: опасные начала обезврежены, обычный текст не тронут', () => {
@@ -228,8 +230,18 @@ test('csvCell: опасные начала обезврежены, обычны�
 })
 
 test('CSV использует часовой пояс из настроек', () => {
-  const csv = toCsv([{ id: 1, createdAt: '2026-12-06T21:30:00.000Z', tariff: { title: 'T' }, price: 0, name: 'n', contact: 'c', comment: '', consent: true }], 'Europe/Moscow')
+  const csv = toCsv([{ id: 1, createdAt: '2026-12-06T21:30:00.000Z', tariff: { title: 'T' }, price: 0, name: 'n', contact: 'c', comment: '' }], 'Europe/Moscow')
   assert.match(csv, /\r\n1;2026-12-07 00:30:00;/)
+})
+
+test('CSV: колонки «Тариф» и «Имя» — шириной самого длинного тарифа списка', () => {
+  const csv = toCsv([
+    { id: 1, createdAt: '2026-12-06T21:30:00.000Z', tariff: { title: 'Базовый' }, price: 0, name: 'Ян', contact: 'c@b.ru', comment: '' },
+    { id: 2, createdAt: '2026-12-06T21:30:00.000Z', tariff: { title: 'Полный ориентир' }, price: 0, name: 'Мария', contact: 'c@b.ru', comment: '' },
+  ], 'Europe/Moscow', [{ title: 'Полный ориентир' }, { title: 'Базовый' }])
+  // тариф и имя добиты пробелами до 15 символов — ширины «Полный ориентир»
+  assert.match(csv, /\r\n1;[^;]*;Базовый {8};0;Ян {13};c@b\.ru;/)
+  assert.match(csv, /\r\n2;[^;]*;Полный ориентир;0;Мария {10};c@b\.ru;/)
 })
 
 // ───────── уведомления ─────────

@@ -75,7 +75,7 @@ test('сервер принимает кириллический адрес и �
   assert.equal((await postJson(s.url, formBody({ contact: '  иван@почта.рф ' }))).status, 201)
   assert.equal((await s.app.store.get(1)).contact, 'иван@почта.рф')
   const res = await postJson(s.url, { name: '', contact: 'нет-собаки', consent: '', tariff: 'full' })
-  assert.deepEqual(Object.keys((await res.json()).fields).sort(), ['consent', 'contact', 'name'])
+  assert.deepEqual(Object.keys((await res.json()).fields).sort(), ['contact', 'name'], 'согласие на ПДн больше не проверяется')
 })
 
 test('validateEnrollment: контакт очищается от управляющих символов до проверки', () => {
@@ -86,14 +86,14 @@ test('validateEnrollment: контакт очищается от управля�
 // ───────── форма на сайте ─────────
 
 test('форма записи: телефона нет, e-mail проверяется своим кодом, а не браузером, поля подсвечиваются', () => {
-  const src = read('src/EnrollDialog.jsx')
+  const src = read('src/components/dialogs/EnrollDialog.jsx')
   assert.ok(!/Телефон|телефон/.test(src), 'в форме не должно остаться слов про телефон')
   assert.match(src, /<label>Ваш e-mail/)
   assert.match(src, /type="email"/, 'на телефоне откроется клавиатура с «@»')
   assert.match(src, /autoComplete="email"/)
   assert.match(src, /<form[^>]*\bnoValidate\b/, 'иначе браузер покажет свои пузыри вместо наших сообщений')
   assert.ok(!/\srequired[\s/>]/.test(src), 'встроенный required заменён нашими проверками')
-  assert.match(src, /from '\.\.\/shared\/email\.js'/, 'тот же код проверки, что и на сервере')
+  assert.match(src, /from '\.\.\/\.\.\/\.\.\/shared\/email\.js'/, 'тот же код проверки, что и на сервере')
   assert.match(src, /aria-invalid/)
   assert.match(src, /aria-describedby/)
   assert.match(src, /className="field-error"/)

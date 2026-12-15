@@ -1,24 +1,34 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import FolderWindow from './FolderWindow.jsx'
-import { TARIFFS, priceText } from './content.js'
-import { sendEnrollment } from './api.js'
-import { explainEmail, normalizeEmail } from '../shared/email.js'
+import { TARIFFS, priceText } from '../../content.js'
+import { sendEnrollment } from '../../api.js'
+import { PRIVACY_URL } from '../../data/constants.js'
+import { explainEmail, normalizeEmail } from '../../../shared/email.js'
 
-const NAME_MAX = 100
-const COMMENT_MAX = 2000
-// страница политики обработки персональных данных (лежит в public/, открывается в новой вкладке:
-// переход по ссылке не должен потерять уже заполненную форму)
-const PRIVACY_URL = `${import.meta.env.BASE_URL}privacy.html`
+// Лимиты синхронны с сервером (server/validate.js — LIMITS). Под полями имени и
+// комментария счётчик показывает введённые и оставшиеся символы.
+const NAME_MAX = 60
+const COMMENT_MAX = 500
 
 // Проверки полей: '' — всё в порядке, иначе текст, который показывается под полем.
 // Адрес проверяется тем же кодом, что и на сервере (shared/email.js), поэтому форму нельзя обойти прямым запросом.
+// Согласие на обработку персональных данных больше не спрашивается флажком: его даёт сам факт отправки формы
+// (см. страницу «Политика обработки персональных данных»).
 const CHECKS = {
   name: (v) => (!v.trim() ? 'Укажите имя' : v.trim().length > NAME_MAX ? `Имя слишком длинное (не больше ${NAME_MAX} символов)` : ''),
   contact: (v) => explainEmail(v),
-  consent: (checked) => (checked ? '' : 'Нужно согласие на обработку персональных данных'),
 }
-const FIELDS = ['name', 'contact', 'consent'] // порядок на экране: на первое из них с ошибкой ставим курсор
+const FIELDS = ['name', 'contact'] // порядок на экране: на первое из них с ошибкой ставим курсор
 const valueOf = (el) => (el.type === 'checkbox' ? el.checked : el.value)
+
+// Счётчик «введено/всего» — внутри поля, в правом углу (span.field-wrap обнимает поле:
+// счётчик позиционируется поверх него, не занимая места в потоке); у предела краснеет
+function CharCount({ value, max }) {
+  const len = value.length
+  return (
+    <span className={`char-count${len >= max ? ' is-full' : ''}`} aria-live="polite">{len}/{max}</span>
+  )
+}
 
 // Поле и, если с ним что-то не так, сообщение под ним
 function Field({ id, error, children }) {
@@ -36,11 +46,17 @@ const flag = (id, error) => ({ 'aria-invalid': error ? 'true' : undefined, 'aria
 // а если открыли кнопкой у конкретной карточки — он уже выбран.
 // tariffs — список тарифов с сервера (правится в панели); без сервера — зашитый из content.js
 export default function EnrollDialog({ tariff, tariffs = TARIFFS, onClose }) {
-  const [tariffKey, setTariffKey] = useState(tariffs[tariff] ? tariff : Object.keys(tariffs)[0])
+  const [pickedKey, setTariffKey] = useState(tariffs[tariff] ? tariff : Object.keys(tariffs)[0])
+  // Список тарифов обновляется с сервера, пока окно открыто: выбранный администратор мог скрыть или удалить.
+  // Тогда берём первый из оставшихся — иначе окно падало бы при отрисовке и роняло весь сайт (белый экран).
+  const tariffKey = tariffs[pickedKey] ? pickedKey : Object.keys(tariffs)[0]
   const t = tariffs[tariffKey]
+  useEffect(() => { if (!t) onClose() }, [t]) // тарифов не осталось вовсе — записываться некуда, закрываем окно
   const [status, setStatus] = useState('idle') // idle | sending | done
+  const [sentTitle, setSentTitle] = useState('') // название тарифа на момент отправки — для экрана «Спасибо»
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
+  const [comment, setComment] = useState('') // только ради счётчика символов
   const [errors, setErrors] = useState({})     // { поле: текст ошибки } — только поля, где что-то не так
   const [failure, setFailure] = useState('')   // общая ошибка отправки: нет связи, сервер недоступен, слишком много заявок
 
@@ -53,14 +69,15 @@ export default function EnrollDialog({ tariff, tariffs = TARIFFS, onClose }) {
   })
   const check = (field, el) => setError(field, CHECKS[field](valueOf(el)))
 
-  // Нажатие на кнопку, флажок или переключатель: пока оно длится, проверку «при уходе с поля» откладываем.
+  // Нажатие на кнопку или переключатель: пока оно длится, проверку «при уходе с поля» откладываем.
   // Иначе сообщение появляется под полем, всё ниже сдвигается, и отпускание мыши (или пальца) приходится уже на другой
-  // элемент — клик пропадает, и человеку кажется, что флажок или «Записаться» не нажимаются. При отправке проверка всё равно будет.
+  // элемент — клик пропадает, и человеку кажется, что переключатель или «Записаться» не нажимаются. При отправке проверка всё равно будет.
   const pressing = useRef(false)
   const timers = useRef([])
   const later = (fn, ms) => timers.current.push(setTimeout(fn, ms))
+  useEffect(() => () => timers.current.forEach(clearTimeout), []) // окно закрыли — отложенные действия не нужны
   const onPress = (e) => {
-    if (!e.target.closest('button, input[type="checkbox"], input[type="radio"], .consent, .tp-item')) return
+    if (!e.target.closest('button, input[type="radio"], .tp-item')) return
     pressing.current = true
     later(() => { pressing.current = false }, 1500) // запасной выход: отпустили кнопку за пределами формы
   }
@@ -92,7 +109,6 @@ export default function EnrollDialog({ tariff, tariffs = TARIFFS, onClose }) {
       name: form.elements.name.value.trim(),
       contact: normalizeEmail(form.elements.contact.value), // в API поле по-прежнему называется contact
       comment: form.elements.comment.value.trim(),
-      consent: 'on',
       tariff: t.title,
       price: t.price,
     }
@@ -101,11 +117,12 @@ export default function EnrollDialog({ tariff, tariffs = TARIFFS, onClose }) {
     setStatus('sending')
     try {
       await sendEnrollment(data)
+      setSentTitle(data.tariff)
       setStatus('done')
     } catch (err) {
       setStatus('idle')
       // сервер проверяет заявку ещё раз; если он нашёл ошибку в поле — показываем её у этого поля
-      const fromServer = ['name', 'contact', 'comment', 'consent'].filter((f) => err.fields?.[f])
+      const fromServer = ['name', 'contact', 'comment'].filter((f) => err.fields?.[f])
       if (fromServer.length) {
         setErrors(Object.fromEntries(fromServer.map((f) => [f, err.fields[f]])))
         form.elements[fromServer[0]].focus()
@@ -115,12 +132,14 @@ export default function EnrollDialog({ tariff, tariffs = TARIFFS, onClose }) {
     }
   }
 
+  if (!t) return null
+
   return (
     <FolderWindow variant="compact" title={`Запись: ${t.title}`} color={t.color} onClose={onClose}>
       {(close) => status === 'done' ? (
         <div className="thanks">
           <h4>Спасибо, {name}!</h4>
-          <p>Заявка на тариф «{t.title}» оформлена. Мы свяжемся с вами по электронной почте: <b className="thanks-email">{email}</b></p>
+          <p>Заявка на тариф «{sentTitle}» оформлена. Мы свяжемся с вами по электронной почте: <b className="thanks-email">{email}</b></p>
           <button type="button" className="submit" onClick={close}>Закрыть</button>
         </div>
       ) : (
@@ -138,7 +157,19 @@ export default function EnrollDialog({ tariff, tariffs = TARIFFS, onClose }) {
           </fieldset>
           <Field id="enroll-name" error={errors.name}>
             <label>Ваше имя
-              <input name="name" autoComplete="name" maxLength={NAME_MAX} aria-required="true" onBlur={onBlur('name')} onChange={onInput('name')} {...flag('enroll-name', errors.name)} />
+              <span className="field-wrap">
+                <input
+                  name="name"
+                  autoComplete="name"
+                  maxLength={NAME_MAX}
+                  value={name}
+                  aria-required="true"
+                  onBlur={onBlur('name')}
+                  onChange={(e) => { setName(e.target.value); onInput('name')(e) }}
+                  {...flag('enroll-name', errors.name)}
+                />
+                <CharCount value={name} max={NAME_MAX} />
+              </span>
             </label>
           </Field>
           <Field id="enroll-contact" error={errors.contact}>
@@ -148,16 +179,24 @@ export default function EnrollDialog({ tariff, tariffs = TARIFFS, onClose }) {
           </Field>
           <Field id="enroll-comment" error={errors.comment}>
             <label>Комментарий (необязательно)
-              <textarea name="comment" rows="4" maxLength={COMMENT_MAX} {...flag('enroll-comment', errors.comment)} />
-            </label>
-          </Field>
-          <Field id="enroll-consent" error={errors.consent}>
-            <label className="consent">
-              <input type="checkbox" name="consent" aria-required="true" onChange={(e) => check('consent', e.target)} {...flag('enroll-consent', errors.consent)} /> <span>Согласен с обработкой моих персональных данных — <a href={PRIVACY_URL} target="_blank" rel="noopener">политика обработки персональных данных</a></span>
+              <span className="field-wrap">
+                <textarea
+                  name="comment"
+                  rows="4"
+                  maxLength={COMMENT_MAX}
+                  value={comment}
+                  {...flag('enroll-comment', errors.comment)}
+                  onChange={(e) => setComment(e.target.value)}
+                />
+                <CharCount value={comment} max={COMMENT_MAX} />
+              </span>
             </label>
           </Field>
           {failure && <p role="alert" className="err">{failure}</p>}
           <button type="submit" className="submit" disabled={status === 'sending'}>{status === 'sending' ? 'Отправляем…' : 'Записаться'}</button>
+          {/* согласия флажком нет — его даёт отправка формы, поэтому посетитель должен видеть об этом уведомление со ссылкой на политику
+              (сервер записывает в заявку отметку о согласии). Ссылка в новой вкладке, чтобы не потерять заполненную форму */}
+          <p className="consent"><span>Нажимая «Записаться», вы даёте согласие на обработку персональных данных в соответствии с <a href={PRIVACY_URL} target="_blank" rel="noopener">политикой обработки персональных данных</a>.</span></p>
         </form>
       )}
     </FolderWindow>

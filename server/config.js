@@ -52,7 +52,7 @@ export function loadConfig(env = process.env, root = ROOT) {
     // лимит тела поднят ради картинок из панели (base64 ≈ +33% к размеру файла; сама
     // картинка проверяется на 3 МБ). Заявка — пара килобайт, спам и так ограничен лимитом
     maxBodyBytes: 4.5 * 1024 * 1024,
-    timeZone: env.TIMEZONE || 'Europe/Moscow', // для даты в CSV
+    timeZone: env.TIMEZONE || 'Asia/Omsk', // для даты в CSV: UTC+6 — на 3 часа больше московского времени
     silent: false,
   }
 }

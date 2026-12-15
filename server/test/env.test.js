@@ -111,6 +111,14 @@ async function boot(files, { wait = 1500, after } = {}) {
   fs.cpSync(path.join(ROOT, 'server'), path.join(root, 'server'), { recursive: true })
   fs.cpSync(path.join(ROOT, 'shared'), path.join(root, 'shared'), { recursive: true }) // общий код с сайтом (проверка e-mail)
   fs.copyFileSync(path.join(ROOT, 'package.json'), path.join(root, 'package.json'))
+  // панель — часть сборки Vite: в тестовую папку кладём dist/admin (или мини-заглушку, если сборки ещё нет)
+  const distAdmin = path.join(ROOT, 'dist', 'admin')
+  fs.mkdirSync(path.join(root, 'dist', 'admin'), { recursive: true })
+  if (fs.existsSync(path.join(distAdmin, 'index.html'))) {
+    fs.cpSync(distAdmin, path.join(root, 'dist', 'admin'), { recursive: true })
+  } else {
+    fs.writeFileSync(path.join(root, 'dist', 'admin', 'index.html'), '<!doctype html><title>панель</title>')
+  }
   for (const [name, content] of Object.entries(files)) fs.writeFileSync(path.join(root, name), content)
   const port = await freePort()
   const env = { ...process.env, PORT: String(port), HOST: '127.0.0.1' }

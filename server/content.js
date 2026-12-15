@@ -109,8 +109,12 @@ const DEFAULT_TARIFF_INTRO = {
   photo: null,
 }
 
-// Блок перед разделом «Родителям»: вступление под афишей и текст рядом с фотографиями.
+// Блок перед разделом «Родителям» — «Приветственный блок»: вступление под афишей,
+// текст рядом с фотографиями, плашка «Материалы сезона» и четыре картинки.
 // Часть строки между ** ** выделяется на сайте: цветом во вступлении, жирным в тарифах.
+// Картинки: null — зашитая в сборку сайта; '/api/media/имя.расширение' — загруженная из панели.
+const INTRO_MEDIA = ['poster', 'posterWide', 'promo1', 'promo2'] // поле ↔ имя картинки в media
+const INTRO_MEDIA_NAME = { poster: 'poster', posterWide: 'poster-wide', promo1: 'promo-1', promo2: 'promo-2' }
 const DEFAULT_INTRO = {
   hero: [
     '**Сезонный трек «Свой ориентир»** — это пространство поддержки и заботы для родителей детей с ТМНР.',
@@ -120,6 +124,8 @@ const DEFAULT_INTRO = {
   promo: [
     'С помощью трека Вы найдете инструменты к развитию коммуникативного потенциала с Вашим ребенком. **Довольны будут все!**',
   ],
+  sand: ['МАТЕРИАЛЫ СЕЗОНА ДЛЯ РОДИТЕЛЕЙ,', 'СПЕЦИАЛИСТОВ И ПОДРУЧНЫЙ'],
+  poster: null, posterWide: null, promo1: null, promo2: null,
 }
 
 // Политика обработки персональных данных: строка-подзаголовок и пронумерованные
@@ -128,9 +134,9 @@ export const DEFAULT_PRIVACY = {
   lead: 'Проект «Свой ориентир» — сезонный трек для родителей детей с ТМНР',
   sections: [
     { h: '1. Общие положения', p: ['Настоящая Политика описывает, как оператор обрабатывает персональные данные посетителей сайта «Свой ориентир» в соответствии с Федеральным законом от 27.07.2006 № 152-ФЗ «О персональных данных».'] },
-    { h: '2. Какие данные мы получаем', p: ['- имя, которое вы указываете в форме записи;', '- адрес электронной почты для связи с вами;', '- комментарий к заявке, если вы его оставили;', '- выбранный тариф и согласие на обработку данных.', 'Мы не собираем данные детей и не запрашиваем больше информации, чем нужно для связи с вами.'] },
+    { h: '2. Какие данные мы получаем', p: ['- имя, которое вы указываете в форме записи;', '- адрес электронной почты для связи с вами;', '- комментарий к заявке, если вы его оставили;', '- выбранный тариф.', 'Мы не собираем данные детей и не запрашиваем больше информации, чем нужно для связи с вами.'] },
     { h: '3. Цели обработки', p: ['Данные используются только для того, чтобы связаться с вами по вашей заявке, ответить на вопросы и организовать участие в треке. IP-адреса не хранятся.'] },
-    { h: '4. Правовые основания', p: ['Обработка проводится с вашего согласия, которое вы даёте, отмечая соответствующее поле в форме записи (п. 1 ч. 1 ст. 6 Закона № 152-ФЗ).'] },
+    { h: '4. Правовые основания', p: ['Обработка проводится с вашего согласия, которое вы даёте, отправляя форму записи (п. 1 ч. 1 ст. 6 Закона № 152-ФЗ).'] },
     { h: '5. Хранение и защита', p: ['Заявки хранятся в защищённом виде и используются только оператором. Данные не передаются третьим лицам, за исключением случаев, предусмотренных законодательством РФ.'] },
     { h: '6. Срок хранения', p: ['Данные хранятся до достижения целей обработки или до отзыва согласия. Вы можете запросить удаление своих данных в любой момент.'] },
     { h: '7. Ваши права', p: ['Вы вправе получить информацию об обработке ваших данных, потребовать их уточнения, блокировки или удаления, а также отозвать согласие на обработку. Для этого напишите нам — обращение рассматривается в срок не более 30 дней.'] },
@@ -142,8 +148,10 @@ export const DEFAULT_PRIVACY = {
 // Новый раздел или окно не может их занять — иначе сломается адресация.
 export const RESERVED = ['video', 'parents', 'specialists', 'handy', 'glossary', 'tariffs', 'extra', 'api', 'admin', 'privacy', 'media']
 
-// Картинки панели и сайта: единственная загружаемая — фото в «Тарифах».
-export const MEDIA_NAMES = ['tariffs-photo']
+// Картинки панели и сайта: загружаемые из панели. tariffs-photo — фото в «Тарифах»;
+// poster, poster-wide, promo-1, promo-2 — афиша (широкая и для телефонов) и два фото
+// рядом с текстом в приветственном блоке.
+export const MEDIA_NAMES = ['tariffs-photo', 'poster', 'poster-wide', 'promo-1', 'promo-2']
 const MEDIA_FILE_RE = /^[a-z0-9-]{1,40}\.(png|jpe?g|webp|gif)$/
 export const MEDIA_MAX_BYTES = 3 * 1024 * 1024
 
@@ -198,7 +206,7 @@ function slugFrom(title) {
   return /^[a-z]/.test(s) ? s : 'razdel'
 }
 
-export function createContentStore(dir) {
+export function createContentStore(dir, { log = (level, msg) => console[level === 'error' ? 'error' : 'warn'](msg) } = {}) {
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
   const file = path.join(dir, 'content.json')
   const mediaDir = path.join(dir, 'media')
@@ -215,6 +223,14 @@ export function createContentStore(dir) {
   let tariffIntro = structuredClone(DEFAULT_TARIFF_INTRO)
   let intro = structuredClone(DEFAULT_INTRO)
   let privacy = structuredClone(DEFAULT_PRIVACY)
+  let updatedAt = 0 // метка последнего сохранения в панели: сайт по ней показывает окно «Сайт был обновлен»
+
+  // адрес картинки из файла: принимаем и полный '/api/media/имя.webp' (так его пишет панель), и голое имя;
+  // если самого файла картинки на диске уже нет — null (сайт покажет зашитую)
+  const savedMediaUrl = (value) => {
+    const name = String(value || '').replace(/^\/api\/media\//, '')
+    return MEDIA_FILE_RE.test(name) && fs.existsSync(path.join(mediaDir, name)) ? `/api/media/${name}` : null
+  }
 
   if (fs.existsSync(file)) {
     try {
@@ -319,11 +335,11 @@ export function createContentStore(dir) {
           if (lt) merged.push(`<b>${lt}</b>`)
           for (const item of paras(t.list, 500) || []) merged.push(`- ${item}`)
           merged.push(...(paras(t.outro, 1000) || []))
-          tariffIntro = { text: merged.length ? merged : structuredClone(DEFAULT_TARIFF_INTRO.text), photo: MEDIA_FILE_RE.test(String(t.photo || '')) ? `/api/media/${t.photo}` : null }
+          tariffIntro = { text: merged.length ? merged : structuredClone(DEFAULT_TARIFF_INTRO.text), photo: savedMediaUrl(t.photo) }
         } else {
           tariffIntro = {
             text: paras(t.text, 1000) || tariffIntro.text,
-            photo: MEDIA_FILE_RE.test(String(t.photo || '')) ? `/api/media/${t.photo}` : null,
+            photo: savedMediaUrl(t.photo),
           }
         }
       }
@@ -331,7 +347,18 @@ export function createContentStore(dir) {
       // ── вступление и политика ──
       const introParas = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string').map((x) => oneLine(x).slice(0, PARA_MAX)).filter(Boolean) : null)
       if (data.intro && typeof data.intro === 'object' && !Array.isArray(data.intro)) {
-        intro = { hero: introParas(data.intro.hero) || intro.hero, promo: introParas(data.intro.promo) || intro.promo }
+        intro = {
+          ...intro,
+          hero: introParas(data.intro.hero) || intro.hero,
+          promo: introParas(data.intro.promo) || intro.promo,
+          sand: introParas(data.intro.sand) || intro.sand,
+        }
+        for (const field of INTRO_MEDIA) {
+          const url = typeof data.intro[field] === 'string' ? data.intro[field] : null
+          if (!url) continue
+          const name = url.replace(/^\/api\/media\//, '')
+          if (MEDIA_FILE_RE.test(name) && fs.existsSync(path.join(dir, 'media', name))) intro[field] = url
+        }
       }
       if (data.privacy && typeof data.privacy === 'object' && !Array.isArray(data.privacy) && Array.isArray(data.privacy.sections)) {
         const loaded2 = data.privacy.sections
@@ -341,28 +368,93 @@ export function createContentStore(dir) {
           .slice(0, 30)
         if (loaded2.length) privacy = { lead: typeof data.privacy.lead === 'string' ? oneLine(data.privacy.lead).slice(0, 200) : privacy.lead, sections: loaded2 }
       }
-    } catch { /* повреждённый файл — работаем со значениями по умолчанию и перезапишем при первой правке */ }
+      if (typeof data.updatedAt === 'number' && data.updatedAt > 0) updatedAt = data.updatedAt
+    } catch (err) {
+      // Файл не читается (например, правили вручную и сломали запятую). Работаем со значениями по умолчанию, но первая же
+      // правка в панели перезапишет файл — поэтому сначала откладываем копию рядом, чтобы тексты можно было спасти.
+      const backup = `${file}.broken-${new Date().toISOString().replace(/[:.]/g, '-')}`
+      try { fs.copyFileSync(file, backup); log('error', `${file} не удалось прочитать (${err.message}). Копия сохранена: ${backup}. Сайт работает на значениях по умолчанию.`) }
+      catch { log('error', `${file} не удалось прочитать (${err.message}), и копию сделать не вышло. Сайт работает на значениях по умолчанию.`) }
+    }
   }
 
   const isBuiltin = (key) => Object.prototype.hasOwnProperty.call(DEFAULTS, key)
   const pageKeys = () => new Set(pages.map((p) => p.key))
   const allPageKeys = () => new Set([...pages.map((p) => p.key), ...Object.keys(deletedPages)])
 
+  // ───────── история изменений блоков ─────────
+  // Каждое сохранение блока (окно, раздел страницы, тариф, текст «Тарифов»,
+  // приветственный блок, политика, буква глоссария) пишет снимок в data/history.json:
+  // ключ блока → [{ ts, action, data }]. Панель показывает историю и умеет вернуть
+  // оригинал: у зашитых блоков — заводские значения, у своих — состояние при создании.
+  const historyFile = path.join(dir, 'history.json')
+  let history = {}
+  try {
+    if (fs.existsSync(historyFile)) {
+      const raw = JSON.parse(fs.readFileSync(historyFile, 'utf8'))
+      if (raw && typeof raw === 'object' && !Array.isArray(raw)) history = raw
+    }
+  } catch { /* повреждённый файл истории — начинаем с пустой */ }
+  const HISTORY_MAX = 40 // снимков на блок — история не растёт бесконечно
+  let historyPending = Promise.resolve()
+  const saveHistory = async () => {
+    const tmp = `${historyFile}.tmp`
+    await fsp.writeFile(tmp, JSON.stringify(history, null, 2) + '\n', { mode: 0o600 })
+    await fsp.rename(tmp, historyFile)
+  }
+  const scheduleHistorySave = () => {
+    const run = historyPending.catch(() => {}).then(saveHistory)
+    historyPending = run.catch(() => {})
+    return run
+  }
+  // снимок блока в историю: action — create | save | remove | restore | original
+  function record(key, action, data) {
+    const list = Array.isArray(history[key]) ? history[key] : []
+    const last = list.length ? list[list.length - 1].ts : 0
+    list.push({ ts: Math.max(Date.now(), last + 1), action, data })
+    history[key] = list.length > HISTORY_MAX ? list.slice(-HISTORY_MAX) : list
+    scheduleHistorySave()
+  }
+
+  // текущее состояние блока — снимок для истории (вид его данных совпадает с тем, что пишут методы сохранения)
+  function snapshotBlock(blockKey) {
+    const kind = blockKey.split(':')[0]
+    if (kind === 'intro') return structuredClone(intro)
+    if (kind === 'privacy') return structuredClone(privacy)
+    if (kind === 'tariff-intro') return { text: [...tariffIntro.text], photo: tariffIntro.photo }
+    if (kind === 'terms') { const l = blockKey.slice(6); return { terms: structuredClone(terms[l] || []) } }
+    if (kind === 'window') { const s = sections[blockKey.slice(7)]; return s ? structuredClone(s) : null }
+    if (kind === 'tariff') { const t = tariffs[blockKey.slice(7)]; return t ? structuredClone(t) : null }
+    if (kind === 'page') {
+      const p = pages.find((x) => x.key === blockKey.slice(5))
+      return p ? { title: p.title, hidden: p.hidden === true, color: p.color } : null
+    }
+    return null
+  }
+
+  // первый снимок «до правки»: чтобы самую первую правку тоже можно было откатить
+  function ensurePreHistory(key) {
+    if ((history[key] || []).length) return
+    const snap = snapshotBlock(key)
+    if (snap) record(key, 'save', snap)
+  }
+
   // запись в очередь строго по очереди; сбой записи доходит до вызвавшего (API ответит ошибкой),
   // но цепочку не рвёт — следующая правка всё равно попытается записаться
   let pending = Promise.resolve()
   const save = async () => {
     const tmp = `${file}.tmp`
-    await fsp.writeFile(tmp, JSON.stringify({ sections, pages, deletedPages, terms, tariffs, tariffIntro, intro, privacy }, null, 2) + '\n', { mode: 0o600 })
+    await fsp.writeFile(tmp, JSON.stringify({ sections, pages, deletedPages, terms, tariffs, tariffIntro, intro, privacy, updatedAt }, null, 2) + '\n', { mode: 0o600 })
     await fsp.rename(tmp, file)
   }
   const scheduleSave = () => {
+    updatedAt = Date.now() // каждая правка панели — новая метка; сайт замечает её опросом и предлагает обновить страницу
     const run = pending.catch(() => {}).then(save)
     pending = run.catch(() => {})
     return run
   }
   // для тестов: дождаться, когда все запланированные записи дойдут до диска
-  const flush = () => pending.catch(() => {}).then(() => {})
+  const flush = () => Promise.all([pending, historyPending]).catch(() => {})
 
   // ───────── наружу: данные для панели и для сайта ─────────
 
@@ -385,7 +477,7 @@ export function createContentStore(dir) {
   const listTariffs = () => Object.entries(tariffs).map(([key, t]) => ({ key, ...t, builtin: TARIFF_BUILTIN.includes(key) }))
   const publicTariffs = () => Object.fromEntries(listTariffs().filter((t) => !t.hidden).map(({ key, hidden, builtin, ...t }) => [key, { ...t, color: HEX_OF[t.color] }]))
   const publicTariffIntro = () => ({ ...tariffIntro, text: [...tariffIntro.text] })
-  const publicIntro = () => ({ hero: [...intro.hero], promo: [...intro.promo] })
+  const publicIntro = () => ({ hero: [...intro.hero], promo: [...intro.promo], sand: [...intro.sand], poster: intro.poster, posterWide: intro.posterWide, promo1: intro.promo1, promo2: intro.promo2 })
   const privacyDoc = () => ({ lead: privacy.lead, sections: privacy.sections.map((s) => ({ h: s.h, p: [...s.p] })) })
 
   // тариф в заявке: ключом ('full') или названием ('Полный ориентир') — по текущим
@@ -444,6 +536,7 @@ export function createContentStore(dir) {
     for (let n = 2; sections[key] || RESERVED.includes(key) || allPageKeys().has(key); n++) key = `${base}-${n}`
     sections[key] = { title: checked.value.title, color: checked.value.color, text: checked.value.text, page: checked.value.page || pages[0]?.key || 'parents' }
     await scheduleSave()
+    record(`window:${key}`, 'create', { ...structuredClone(sections[key]) })
     return { ok: true, section: list().find((s) => s.key === key) }
   }
 
@@ -452,16 +545,20 @@ export function createContentStore(dir) {
     const checked = validate(body, { partial: true })
     if (!checked.ok) return checked
     if (!Object.keys(checked.value).length) return { ok: false, errors: { _: 'Нечего менять: передайте title, color, text и/или page' } }
+    ensurePreHistory(`window:${key}`)
     Object.assign(sections[key], checked.value)
     await scheduleSave()
+    record(`window:${key}`, 'save', { ...structuredClone(sections[key]) })
     return { ok: true, section: list().find((s) => s.key === key) }
   }
 
   async function remove(key) {
     if (!sections[key]) return { ok: false, notFound: true }
     if (isBuiltin(key)) return { ok: false, errors: { _: 'Зашитые окна удалять нельзя: на сайте к ним привязаны папки. Добавленные в панели — можно.' } }
+    const snapshot = { ...structuredClone(sections[key]) }
     delete sections[key]
     await scheduleSave()
+    record(`window:${key}`, 'remove', snapshot) // в истории остался снимок — окно можно вернуть из истории
     return { ok: true }
   }
 
@@ -487,9 +584,11 @@ export function createContentStore(dir) {
     if (!LETTERS.includes(letter)) return { notFound: true }
     const checked = validateTerms(body?.terms)
     if (!checked.ok) return checked
+    ensurePreHistory(`terms:${letter}`)
     if (checked.value.length) terms[letter] = checked.value
     else delete terms[letter]
     await scheduleSave()
+    record(`terms:${letter}`, 'save', { terms: structuredClone(terms[letter] || []) })
     return { ok: true, terms: terms[letter] || [] }
   }
 
@@ -542,8 +641,10 @@ export function createContentStore(dir) {
     const checked = validateTariff(body, { partial: true })
     if (!checked.ok) return checked
     if (!Object.keys(checked.value).length) return { ok: false, errors: { _: 'Нечего менять: передайте title, price, intro, items, badge, color и/или hidden' } }
+    ensurePreHistory(`tariff:${key}`)
     Object.assign(tariffs[key], checked.value)
     await scheduleSave()
+    record(`tariff:${key}`, 'save', { ...structuredClone(tariffs[key]) })
     return { ok: true, tariff: { key, ...tariffs[key] } }
   }
 
@@ -562,18 +663,23 @@ export function createContentStore(dir) {
     for (let n = 2; tariffs[key] || RESERVED.includes(key); n++) key = `${base}-${n}`
     tariffs[key] = { ...checked.value, hidden: false }
     await scheduleSave()
+    record(`tariff:${key}`, 'create', { ...structuredClone(tariffs[key]) })
     return { ok: true, tariff: { key, ...tariffs[key] } }
   }
 
   async function removeTariff(key) {
     if (!tariffs[key]) return { notFound: true }
     if (Object.keys(tariffs).length <= 1) return { ok: false, errors: { _: 'Должен остаться хотя бы один тариф — сначала добавьте другой' } }
+    const snapshot = { ...structuredClone(tariffs[key]) }
     delete tariffs[key]
     await scheduleSave()
+    record(`tariff:${key}`, 'remove', snapshot) // снимок в истории: тариф можно вернуть из истории
     return { ok: true }
   }
 
-  async function updateTariffIntro(body) {
+  // purge: true — картинку убрали в панели, файл удаляется с диска (адреса картинок постоянные и угадываемые,
+  // «убрана с сайта» не должно означать «осталась доступной по ссылке»). Откат из истории файлы не трогает.
+  async function updateTariffIntro(body, { purge = true } = {}) {
     if (!body || typeof body !== 'object' || Array.isArray(body)) return { ok: false, errors: { _: 'Ожидается JSON-объект' } }
     const errors = {}
     const out = {}
@@ -590,14 +696,18 @@ export function createContentStore(dir) {
     }
     if (Object.keys(errors).length) return { ok: false, errors }
     if (!Object.keys(out).length) return { ok: false, errors: { _: 'Нечего менять: передайте text и/или photo' } }
+    ensurePreHistory('tariff-intro')
+    const hadPhoto = Boolean(tariffIntro.photo)
     Object.assign(tariffIntro, out)
     await scheduleSave()
+    record('tariff-intro', 'save', { text: [...tariffIntro.text], photo: tariffIntro.photo })
+    if (purge && hadPhoto && out.photo === null) await removeMedia('tariffs-photo')
     return { ok: true, tariffIntro: publicTariffIntro() }
   }
 
-  // ───────── вступление (блок перед «Родителям») ─────────
+  // ───────── вступление («Приветственный блок») ─────────
 
-  async function updateIntro(body) {
+  async function updateIntro(body, { purge = true } = {}) {
     if (!body || typeof body !== 'object' || Array.isArray(body)) return { ok: false, errors: { _: 'Ожидается JSON-объект' } }
     const errors = {}
     const out = {}
@@ -607,10 +717,28 @@ export function createContentStore(dir) {
       if (!paras) errors[field] = 'Нужен непустой текст: до 10 абзацев по 2000 символов (каждая строка — абзац)'
       else out[field] = cleanRichAll(paras)
     }
+    if (body.sand !== undefined) {
+      // плашка «Материалы сезона» рядом с вступлением: 1–3 короткие строки
+      const paras = toParagraphs(body.sand, { max: 120, count: 3, allowEmpty: true })
+      if (paras === null) errors.sand = 'Плашка — до 3 строк по 120 символов (каждая строка — строка плашки)'
+      else out.sand = paras
+    }
+    for (const field of INTRO_MEDIA) {
+      if (body[field] === undefined) continue
+      if (body[field] === null || body[field] === '') { out[field] = null; continue }
+      const name = String(body[field]).replace(/^\/api\/media\//, '')
+      const mediaName = INTRO_MEDIA_NAME[field]
+      if (typeof body[field] === 'string' && new RegExp(`^/api/media/${mediaName}\\.(png|jpe?g|webp|gif)$`).test(String(body[field])) && mediaExists(body[field])) out[field] = body[field]
+      else errors[field] = 'Сначала загрузите картинку кнопкой «Заменить изображение»'
+    }
     if (Object.keys(errors).length) return { ok: false, errors }
-    if (!Object.keys(out).length) return { ok: false, errors: { _: 'Нечего менять: передайте hero и/или promo' } }
+    if (!Object.keys(out).length) return { ok: false, errors: { _: 'Нечего менять: передайте hero, promo, sand и/или картинки' } }
+    ensurePreHistory('intro')
+    const hadImage = Object.fromEntries(INTRO_MEDIA.map((f) => [f, Boolean(intro[f])]))
     Object.assign(intro, out)
     await scheduleSave()
+    record('intro', 'save', structuredClone(intro))
+    if (purge) for (const f of INTRO_MEDIA) if (hadImage[f] && out[f] === null) await removeMedia(INTRO_MEDIA_NAME[f])
     return { ok: true, intro: publicIntro() }
   }
 
@@ -633,7 +761,7 @@ export function createContentStore(dir) {
           const h = typeof s.h === 'string' ? oneLine(s.h) : ''
           const p = toParagraphs(Array.isArray(s.p) ? s.p.join('\n') : s.p, { max: PARA_MAX, count: 20 })
           if (!h || !p) { errors.sections = 'У каждого пункта нужны заголовок и хотя бы один абзац'; break }
-          loaded.push({ h: h.slice(0, TITLE_MAX), p })
+          loaded.push({ h: h.slice(0, TITLE_MAX), p: cleanRichAll(p) }) // абзацы политики — с той же разметкой, что и остальные тексты (жирный, курсив, цвет)
         }
         if (loaded.length > 30) errors.sections = 'Не больше 30 пунктов'
         if (!errors.sections && loaded.length) out.sections = loaded
@@ -641,8 +769,10 @@ export function createContentStore(dir) {
     }
     if (Object.keys(errors).length) return { ok: false, errors }
     if (!Object.keys(out).length) return { ok: false, errors: { _: 'Нечего менять: передайте lead и/или sections' } }
+    ensurePreHistory('privacy')
     Object.assign(privacy, out)
     await scheduleSave()
+    record('privacy', 'save', structuredClone(privacy))
     return { ok: true, privacy: privacyDoc() }
   }
 
@@ -687,7 +817,7 @@ export function createContentStore(dir) {
     if (!wanted.startsWith(mediaDir + path.sep)) return null
     try {
       const s = fs.statSync(wanted)
-      if (s.isFile()) return { file: wanted, size: s.size, type: MEDIA_TYPES[path.extname(name).slice(1)] || 'application/octet-stream', mtime: s.mtime }
+      if (s.isFile()) return { file: wanted, size: s.size, mtimeMs: s.mtimeMs, type: MEDIA_TYPES[path.extname(name).slice(1)] || 'application/octet-stream', mtime: s.mtime }
     } catch { return null }
     return null
   }
@@ -743,8 +873,10 @@ export function createContentStore(dir) {
     }
     if (!Object.keys(out).length && !Object.keys(errors).length) errors._ = 'Нечего менять: передайте title, hidden и/или color'
     if (Object.keys(errors).length) return { ok: false, errors }
+    ensurePreHistory(`page:${key}`)
     Object.assign(p, out)
     await scheduleSave()
+    record(`page:${key}`, 'save', { title: p.title, hidden: p.hidden === true, color: p.color })
     return { ok: true, page: pageList().find((x) => x.key === key) }
   }
 
@@ -770,6 +902,8 @@ export function createContentStore(dir) {
 
     pages.push({ key, title, hidden: false, color: COLOR_KEYS.includes(body.color) ? body.color : 'mint', custom: true })
     await scheduleSave()
+    const created = pages.find((x) => x.key === key)
+    record(`page:${key}`, 'create', { title: created.title, hidden: false, color: created.color })
     return { ok: true, page: pageList().find((x) => x.key === key) }
   }
 
@@ -800,11 +934,165 @@ export function createContentStore(dir) {
     return { ok: true, page: pageList().find((x) => x.key === key) }
   }
 
+  // ───────── порядок тарифов ─────────
+
+  // смена порядка карточек тарифов: панель присылает полный список ключей
+  // после перетаскивания; порядок ключей объекта = порядок карточек на сайте
+  async function reorderTariffs(body) {
+    const order = Array.isArray(body?.order) ? body.order : null
+    const current = Object.keys(tariffs)
+    const ok = order && order.length === current.length && new Set(order).size === order.length
+      && order.every((k) => typeof k === 'string' && current.includes(k))
+    if (!ok) return { ok: false, errors: { order: 'Передайте порядок всех тарифов — каждый по одному разу' } }
+    tariffs = Object.fromEntries(order.map((k) => [k, tariffs[k]]))
+    await scheduleSave()
+    return { ok: true }
+  }
+
+  // ───────── история: просмотр, восстановление версии и оригинала ─────────
+
+  const BLOCK_RE = /^(intro|privacy|tariff-intro|tariff:[a-z][a-z0-9-]{1,40}|page:[a-z][a-z0-9-]{1,40}|window:[a-z][a-z0-9-]{1,40}|terms:.{1,3})$/
+
+  // список версий блока (новые сверху); data отдаём целиком — панель показывает краткий предпросмотр
+  function historyOf(blockKey) {
+    if (!BLOCK_RE.test(blockKey)) return { ok: false, errors: { key: 'Неизвестный блок' } }
+    const versions = [...(history[blockKey] || [])].reverse().map((v) => ({ ts: v.ts, action: v.action, data: v.data }))
+    return { ok: true, key: blockKey, versions }
+  }
+
+  // применение снимка блока: каждый тип блока — своим сохраняющим методом.
+  // Возвращает строку с ошибкой или null (успех)
+  async function applyBlock(blockKey, data) {
+    const kind = blockKey.split(':')[0]
+    try {
+      if (kind === 'intro') {
+        const body = {}
+        for (const f of ['hero', 'promo', 'sand']) if (data[f] !== undefined) body[f] = Array.isArray(data[f]) ? data[f].join('\n') : data[f]
+        for (const f of INTRO_MEDIA) {
+          if (data[f] === undefined) continue
+          if (data[f] === null || data[f] === '') body[f] = null // в той версии картинка была зашитая
+          else if (mediaExists(data[f])) body[f] = data[f]       // файла уже нет — оставляем как сейчас, не валим откат
+        }
+        const r = await updateIntro(body, { purge: false })
+        if (!r.ok) throw new Error(Object.values(r.errors || {})[0] || 'Не удалось применить')
+        return null
+      }
+      if (kind === 'privacy') {
+        const r = await updatePrivacy(data)
+        if (!r.ok) throw new Error(Object.values(r.errors || {})[0] || 'Не удалось применить')
+        return null
+      }
+      if (kind === 'tariff-intro') {
+        // фото могло не пережить замену картинки — не валимся, применяем без него
+        const body = { text: Array.isArray(data.text) ? data.text.join('\n') : data.text }
+        if (data.photo === null || data.photo === '') body.photo = null // в той версии фото было зашитое
+        else if (data.photo && mediaExists(data.photo)) body.photo = data.photo
+        const r = await updateTariffIntro(body, { purge: false })
+        if (!r.ok) throw new Error(Object.values(r.errors || {})[0] || 'Не удалось применить')
+        return null
+      }
+      if (kind === 'terms') {
+        const letter = blockKey.slice(6)
+        const r = await updateTerms(letter, { terms: data?.terms || [] })
+        if (!r.ok) throw new Error(Object.values(r.errors || {})[0] || 'Не удалось применить')
+        return null
+      }
+      if (kind === 'window') {
+        const key = blockKey.slice(7)
+        const body = { title: data.title, color: data.color, text: (data.text || []).join('\n') }
+        if (data.page && pageKeys().has(data.page)) body.page = data.page // раздел могли удалить — окно применяем без него
+        if (sections[key]) {
+          const r = await update(key, body)
+          if (!r.ok) throw new Error(Object.values(r.errors || {})[0] || 'Не удалось применить')
+        } else {
+          const r = await create({ ...body, key }) // окно было удалено — возвращаем его
+          if (!r.ok) throw new Error(Object.values(r.errors || {})[0] || 'Не удалось применить')
+        }
+        return null
+      }
+      if (kind === 'tariff') {
+        const key = blockKey.slice(7)
+        const body = { title: data.title, price: data.price, intro: data.intro, items: (data.items || []).join('\n'), badge: data.badge || '', color: data.color }
+        if (tariffs[key]) {
+          const r = await updateTariff(key, body)
+          if (!r.ok) throw new Error(Object.values(r.errors || {})[0] || 'Не удалось применить')
+        } else {
+          const r = await createTariff({ ...body, key }) // тариф был удалён — возвращаем его
+          if (!r.ok) throw new Error(Object.values(r.errors || {})[0] || 'Не удалось применить')
+        }
+        return null
+      }
+      if (kind === 'page') {
+        const key = blockKey.slice(5)
+        if (!pages.find((x) => x.key === key) && deletedPages[key]) await restorePage(key) // раздел был удалён — сначала возвращаем
+        const body = {}
+        if (typeof data.title === 'string' && data.title) body.title = data.title
+        if (typeof data.hidden === 'boolean') body.hidden = data.hidden
+        if (data.color && !isBuiltinPage(key) && COLOR_KEYS.includes(data.color)) body.color = data.color // у зашитых цвет — часть оформления сайта
+        const r = await updatePage(key, body)
+        if (r.notFound) throw new Error('Раздел не найден')
+        if (!r.ok) throw new Error(Object.values(r.errors || {})[0] || 'Не удалось применить')
+        return null
+      }
+      throw new Error('Неизвестный блок')
+    } catch (ex) {
+      return ex.message || 'Не удалось применить'
+    }
+  }
+
+  // восстановление конкретной версии из истории
+  async function restoreVersion(blockKey, ts) {
+    if (!BLOCK_RE.test(blockKey)) return { ok: false, errors: { key: 'Неизвестный блок' } }
+    const list = history[blockKey] || []
+    const snap = list.find((v) => v.ts === ts)
+    if (!snap) return { ok: false, errors: { ts: 'Эта версия не сохранилась — история обновилась' } }
+    const err = await applyBlock(blockKey, structuredClone(snap.data))
+    if (err) return { ok: false, errors: { _: err } }
+    record(blockKey, 'restore', structuredClone(snap.data))
+    return { ok: true }
+  }
+
+  // восстановление оригинала: у зашитых блоков — заводские значения,
+  // у своих — состояние при создании (самый ранний снимок в истории)
+  async function restoreOriginal(blockKey) {
+    if (!BLOCK_RE.test(blockKey)) return { ok: false, errors: { key: 'Неизвестный блок' } }
+    const kind = blockKey.split(':')[0]
+    let data = null
+    if (blockKey === 'intro') data = structuredClone(DEFAULT_INTRO)
+    else if (blockKey === 'privacy') data = structuredClone(DEFAULT_PRIVACY)
+    else if (blockKey === 'tariff-intro') data = structuredClone({ ...DEFAULT_TARIFF_INTRO, photo: null })
+    else if (kind === 'terms') {
+      const letter = blockKey.slice(6)
+      data = { terms: structuredClone(DEFAULT_TERMS[letter] || []) }
+    } else if (kind === 'window') {
+      const key = blockKey.slice(7)
+      data = DEFAULTS[key] ? structuredClone(DEFAULTS[key]) : null
+    } else if (kind === 'tariff') {
+      const key = blockKey.slice(7)
+      data = DEFAULT_TARIFFS[key] ? structuredClone({ ...DEFAULT_TARIFFS[key], hidden: false }) : null
+    } else if (kind === 'page') {
+      const key = blockKey.slice(5)
+      data = isBuiltinPage(key) ? { title: DEFAULT_TITLES[key], hidden: false, color: PAGE_COLOR[key] } : null
+    }
+    if (!data) {
+      // свой блок: оригинал = состояние при создании
+      const first = (history[blockKey] || []).find((v) => v.action === 'create') || (history[blockKey] || [])[0]
+      if (!first) return { ok: false, errors: { _: 'История пуста: у этого блока не сохранилось исходного состояния' } }
+      data = structuredClone(first.data)
+    }
+    const err = await applyBlock(blockKey, data)
+    if (err) return { ok: false, errors: { _: err } }
+    record(blockKey, 'original', data)
+    return { ok: true }
+  }
+
   return {
     file, palette: () => PALETTE.map((p) => ({ ...p })), letters: () => LETTERS.split(''),
     list, pageList, deletedList, publicPages, publicAll, publicTerms, listTariffs, publicTariffs, publicTariffIntro, publicIntro, privacyDoc,
     findTariff, create, update, remove, updateTerms, updateTariff, createTariff, removeTariff, updateTariffIntro, updateIntro, updatePrivacy,
     saveMedia, removeMedia, mediaFile,
     reorderPages, reorderSections, updatePage, createPage, removePage, restorePage, flush,
+    reorderTariffs, historyOf, restoreVersion, restoreOriginal,
+    updatedAt: () => updatedAt,
   }
 }

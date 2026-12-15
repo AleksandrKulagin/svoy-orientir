@@ -325,7 +325,9 @@ test('CSV учитывает фильтры панели и содержит с�
   const text = await (await call(s, me, 'GET', '/api/admin/applications.csv?status=done')).text()
   const lines = text.trim().split('\r\n')
   assert.equal(lines.length, 2, 'заголовок и одна заявка')
-  assert.ok(lines[1].includes(';Пётр;petr@example.com;') && lines[1].includes(';Обработана;"Оплатил; ""счёт"" выставлен";да'))
+  // «Имя» и «Тариф» — шириной с самый длинный тариф списка («Полный ориентир», 15 символов):
+  // Пётр добит пробелами до 15; согласия на ПДн в CSV больше нет
+  assert.ok(/;Пётр {11};petr@example\.com;/.test(lines[1]) && lines[1].includes(';Обработана;"Оплатил; ""счёт"" выставлен"'), 'колонки согласия на ПДн в CSV больше нет')
   const all = await (await call(s, me, 'GET', '/api/admin/applications.csv')).text()
   assert.equal(all.trim().split('\r\n').length, 4)
   assert.equal((await call(s, me, 'GET', '/api/admin/applications.csv?status=bogus')).status, 400)
@@ -336,7 +338,14 @@ test('CSV учитывает фильтры панели и содержит с�
 // ───────── сама страница панели ─────────
 
 test('/admin отдаёт панель со строгой политикой безопасности', async (t) => {
-  const s = await open(); t.after(() => s.close())
+  // панель — сборка Vite (dist/admin): для теста собираем мини-сборку с той же структурой
+  const dist = tmpDir('svoy-dist-')
+  t.after(() => fs.rmSync(dist, { recursive: true, force: true }))
+  fs.mkdirSync(path.join(dist, 'admin'), { recursive: true })
+  fs.writeFileSync(path.join(dist, 'admin', 'index.html'), '<!doctype html><html><body><div id="login-form"></div><script src="/admin/app.js" defer></script><link rel="stylesheet" href="/admin/app.css"></body></html>')
+  fs.writeFileSync(path.join(dist, 'admin', 'app.js'), 'console.log("panel")')
+  fs.writeFileSync(path.join(dist, 'admin', 'app.css'), 'body{}')
+  const s = await startApp({ env: env(), distDir: dist }); t.after(() => s.close())
   for (const p of ['/admin', '/admin/']) {
     const r = await raw(s.url, { path: p })
     assert.equal(r.status, 200, p)
@@ -351,18 +360,31 @@ test('/admin отдаёт панель со строгой политикой б
     assert.ok(!/unsafe-inline|unsafe-eval|https?:/.test(csp), 'никаких встроенных скриптов и чужих адресов')
     assert.ok(r.body.toString().includes('id="login-form"'))
   }
-  const js = await raw(s.url, { path: '/admin/admin.js' })
+  const js = await raw(s.url, { path: '/admin/app.js' })
   assert.equal(js.status, 200)
   assert.match(js.headers['content-type'], /javascript/)
   assert.equal(js.headers['cache-control'], 'no-cache', 'после обновления сервера панель не застревает в старой версии')
   assert.match(js.headers['content-security-policy'], /script-src 'self'/)
-  assert.equal((await raw(s.url, { path: '/admin/admin.css' })).status, 200)
+  assert.equal((await raw(s.url, { path: '/admin/app.css' })).status, 200)
   assert.equal((await raw(s.url, { method: 'HEAD', path: '/admin' })).status, 200)
   assert.equal((await raw(s.url, { method: 'POST', path: '/admin' })).status, 405)
   for (const p of ['/admin/..%2f..%2fpackage.json', '/admin/%2e%2e/config.js', '/admin/../app.js']) {
     const r = await raw(s.url, { path: p })
     assert.ok(!/express|createApp|"name"/.test(r.body.toString()) || r.body.toString().includes('id="login-form"'), `выход из папки панели по ${p}`)
   }
+})
+
+test('панель не собрана: понятное сообщение, а не 404', async (t) => {
+  const s = await startApp({ env: env() }); t.after(() => s.close())
+  const r = await raw(s.url, { path: '/admin' })
+  assert.equal(r.status, 503)
+  assert.match(r.body.toString(), /npm run build/)
+})
+test('панель не собрана: понятное сообщение, а не 404', async (t) => {
+  const s = await startApp({ env: env() }); t.after(() => s.close())
+  const r = await raw(s.url, { path: '/admin' })
+  assert.equal(r.status, 503)
+  assert.match(r.body.toString(), /npm run build/)
 })
 
 test('панель выключена без пароля: понятное сообщение, а не форма входа', async (t) => {
@@ -375,17 +397,27 @@ test('панель выключена без пароля: понятное со
 })
 
 test('в файлах панели нет встроенных скриптов, стилей и опасных вставок HTML (иначе CSP их заблокирует или XSS)', () => {
-  const dir = path.join(ROOT, 'server/admin')
+  const dir = path.join(ROOT, 'admin')
   const html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8')
   assert.ok(!/<script(?![^>]*\bsrc=)/i.test(html), 'встроенный <script>')
   assert.ok(!/\sstyle=|<style/i.test(html), 'встроенные стили')
   assert.ok(!/\son[a-z]+\s*=/i.test(html), 'обработчики событий в атрибутах')
-  const js = fs.readFileSync(path.join(dir, 'admin.js'), 'utf8').replace(/\/\/.*$/gm, '')
-  for (const bad of ['innerHTML', 'outerHTML', 'insertAdjacentHTML', 'document.write', 'eval(', 'new Function', 'setTimeout("']) assert.ok(!js.includes(bad), bad)
+  // исходники панели: все компоненты и стили
+  const sources = [...dirSources(dir)]
+  assert.ok(sources.length > 10, 'исходники панели на месте')
+  for (const file of sources) {
+    const js = fs.readFileSync(file, 'utf8').replace(/\/\/.*$/gm, '')
+    for (const bad of ['innerHTML', 'outerHTML', 'insertAdjacentHTML', 'document.write', 'eval(', 'new Function', 'setTimeout("']) assert.ok(!js.includes(bad), `${path.relative(ROOT, file)}: ${bad}`)
+  }
 })
 
-// ───────── уведомление со ссылкой на панель ─────────
-
+function* dirSources(dir) {
+  for (const name of fs.readdirSync(dir, { withFileTypes: true })) {
+    const file = path.join(dir, name.name)
+    if (name.isDirectory()) yield* dirSources(file)
+    else if (/\.(jsx?|css)$/.test(name.name)) yield file
+  }
+}
 test('в Telegram-уведомлении есть ссылка на панель, если задан PUBLIC_URL', async (t) => {
   const tg = await mockServer(); t.after(() => tg.close())
   const s = await startApp({ env: { TELEGRAM_BOT_TOKEN: 't', TELEGRAM_CHAT_ID: '1', TELEGRAM_API_BASE: tg.url, PUBLIC_URL: 'https://svoj-orientir.ru/' } }); t.after(() => s.close())
@@ -762,30 +794,42 @@ test('вступление: блок перед «Родителям» прав�
   assert.ok(pub2.intro.hero[0].startsWith('**Сезонный трек'), 'маркер выделения сохраняется для сайта')
 })
 
-test('политика ПДн: правится из панели и сразу видна на странице /privacy.html', async (t) => {
+test('политика ПДн: правится из панели, сайт получает её из /api/content; /privacy.html → /privacy', async (t) => {
   const s = await open(); t.after(() => s.close())
+  // собранный сайт из одной страницы: адрес без расширения отдаёт index.html — /privacy рисует SPA
+  const dist = path.join(s.root, 'dist')
+  fs.mkdirSync(dist, { recursive: true })
+  fs.writeFileSync(path.join(dist, 'index.html'), '<!doctype html><html><body>SPA</body></html>')
   const me = await loginAs(s)
-  const before = await fetch(`${s.url}/privacy.html`)
-  assert.equal(before.status, 200)
-  assert.match(before.headers.get('content-type'), /text\/html/)
-  const beforeHtml = await before.text()
-  assert.ok(beforeHtml.includes('Федеральным законом'), 'исходная политика — как на статичной странице')
+
+  // по умолчанию — зашитая политика
+  const pub0 = await (await fetch(`${s.url}/api/content`)).json()
+  assert.ok(pub0.privacy.lead.startsWith('Проект «Свой ориентир»'), 'дефолтная политика в общем потоке данных')
+  assert.ok(pub0.privacy.sections.length >= 5)
+
   const put = await call(s, me, 'PUT', '/api/admin/privacy', {
     lead: 'Обновлённая политика',
     sections: [{ h: '1. Тестовый пункт', p: ['Абзац один.', '- пункт списка;', '- ещё пункт;'] }],
   })
   assert.equal(put.status, 200)
-  const html = await (await fetch(`${s.url}/privacy.html`)).text()
-  assert.ok(html.includes('Обновлённая политика'))
-  assert.ok(html.includes('Тестовый пункт'))
-  assert.ok(html.includes('<li>пункт списка;</li>'), 'строки с «- » становятся пунктами списка')
-  assert.ok(!html.includes('Федеральным законом'), 'старый текст ушёл')
-  // чужой HTML не исполняется
-  await call(s, me, 'PUT', '/api/admin/privacy', { lead: '<script>alert(1)</script>', sections: [{ h: '2. Экран', p: ['<img src=x onerror=alert(1)>'] }] })
-  const hard = await (await fetch(`${s.url}/privacy.html`)).text()
-  assert.ok(!hard.includes('<script>alert(1)</script>'), 'скрипт экранирован')
-  assert.ok(hard.includes('&lt;script&gt;'))
-  // проверки
+
+  // правка приходит на сайт в общем потоке данных (страница /privacy рисуется из этих данных)
+  const pub = await (await fetch(`${s.url}/api/content`)).json()
+  assert.equal(pub.privacy.lead, 'Обновлённая политика')
+  assert.equal(pub.privacy.sections[0].h, '1. Тестовый пункт')
+  assert.deepEqual(pub.privacy.sections[0].p, ['Абзац один.', '- пункт списка;', '- ещё пункт;'], 'строки-пункты списка приходят как есть — список рисует сайт')
+  assert.ok(typeof pub.updatedAt === 'number' && pub.updatedAt > 0)
+
+  // страница /privacy — это сборка сайта; старый адрес честно редиректит на новый
+  const page = await fetch(`${s.url}/privacy`)
+  assert.equal(page.status, 200)
+  assert.match(page.headers.get('content-type'), /text\/html/)
+  assert.ok((await page.text()).includes('SPA'))
+  const old = await fetch(`${s.url}/privacy.html`, { redirect: 'manual' })
+  assert.equal(old.status, 301)
+  assert.equal(old.headers.get('location'), '/privacy')
+
+  // проверки панели не изменились
   assert.equal((await call(s, me, 'PUT', '/api/admin/privacy', { sections: [{ h: '', p: ['x'] }] })).status, 400)
   assert.equal((await call(s, me, 'PUT', '/api/admin/privacy', { sections: 'не список' })).status, 400)
   assert.equal((await call(s, me, 'PUT', '/api/admin/privacy', {})).status, 400)
@@ -820,48 +864,67 @@ test('разделы страницы: правки переживают пер�
 // ───────── форма входа ─────────
 
 test('форма входа: «показать пароль» не отправляет форму и доступна с клавиатуры; кнопка возврата на сайт — сверху', () => {
-  const html = fs.readFileSync(path.join(ROOT, 'server/admin/index.html'), 'utf8')
-  const tag = (re) => html.match(re)?.[0] || ''
+  const src = fs.readFileSync(path.join(ROOT, 'admin/src/components/LoginView.jsx'), 'utf8')
 
-  const toggle = tag(/<button[^>]*id="toggle-password"[^>]*>/)
-  assert.ok(toggle, 'кнопки показа пароля нет')
-  assert.match(toggle, /type="button"/, 'иначе нажатие на «глаз» отправит форму')
-  assert.match(toggle, /aria-label="Показать пароль"/)
-  assert.match(toggle, /aria-pressed="false"/)
-  assert.ok(!/tabindex="-1"/.test(toggle), 'кнопка должна быть доступна по Tab')
+  // «глаз»: кнопка типа button (иначе нажатие отправит форму), не уводит фокус из поля
+  const reveal = src.match(/<button className="reveal"[^>]*>/)?.[0] || ''
+  assert.ok(reveal, 'кнопки показа пароля нет')
+  assert.match(reveal, /type="button"/, 'иначе нажатие на «глаз» отправит форму')
+  assert.match(src, /aria-label=\{revealLabel\}/)
+  assert.match(src, /aria-pressed=\{visible\}/)
+  assert.ok(!src.includes('tabIndex="-1"'), 'кнопка должна быть доступна по Tab')
+  assert.match(src, /onMouseDown=\{\(e\) => e\.preventDefault\(\)\}/, 'мышь и касание не уводят фокус из поля')
+  assert.match(src, /type=\{visible \? 'text' : 'password'\}/, 'пароль по умолчанию скрыт, «глаз» показывает')
+  assert.match(src, /autoComplete="current-password"/, 'менеджеры паролей продолжают работать')
 
-  const input = tag(/<input[^>]*name="password"[^>]*>/)
-  assert.match(input, /type="password"/, 'пароль по умолчанию скрыт')
-  assert.match(input, /autocomplete="current-password"/, 'менеджеры паролей продолжают работать')
-
-  const back = tag(/<a[^>]*class="back-btn"[^>]*>/)
-  assert.match(back, /href="\/"/, 'ссылка ведёт на главную страницу сайта')
+  // возврат на сайт — первой ссылкой сверху, в той же вкладке
+  const back = src.match(/<a className="back-btn"[^>]*>/)?.[0] || ''
+  assert.match(back, /href="\//, 'ссылка ведёт на главную страницу сайта')
   assert.ok(!/target="_blank"/.test(back), 'возврат — в этой же вкладке')
-  assert.match(html, /<span>Вернуться на сайт<\/span>/)
-  assert.ok(html.indexOf('class="back-btn"') < html.indexOf('id="login-form"'), 'кнопка возврата стоит над формой, а не под ней')
-  assert.ok(html.indexOf('class="back-btn"') > html.indexOf('id="login"') && html.indexOf('class="back-btn"') < html.indexOf('<h1>'), 'и она самая первая на странице входа')
+  assert.match(src, /<span>Вернуться на сайт<\/span>/)
+  assert.ok(src.indexOf('className="back-btn"') < src.indexOf('login-card'), 'кнопка возврата стоит над формой, а не под ней')
+  assert.ok(src.indexOf('className="back-btn"') < src.indexOf('<h1>'), 'и она самая первая на странице входа')
 })
-
 test('заголовок: «Панель администратора» по центру, описание со страницы входа убрано', () => {
-  const html = fs.readFileSync(path.join(ROOT, 'server/admin/index.html'), 'utf8')
-  const js = fs.readFileSync(path.join(ROOT, 'server/admin/admin.js'), 'utf8')
+  const html = fs.readFileSync(path.join(ROOT, 'admin/index.html'), 'utf8')
+  const login = fs.readFileSync(path.join(ROOT, 'admin/src/components/LoginView.jsx'), 'utf8')
+  const top = fs.readFileSync(path.join(ROOT, 'admin/src/components/TopBar.jsx'), 'utf8')
+  const apps = fs.readFileSync(path.join(ROOT, 'admin/src/components/apps/AppsTab.jsx'), 'utf8')
   assert.match(html, /<title>Панель администратора — Свой ориентир<\/title>/)
-  assert.equal([...html.matchAll(/<h1[^>]*>([^<]*)<\/h1>/g)].map((m) => m[1]).join('|'), 'Панель администратора|Панель администратора', 'и на форме входа, и в шапке панели')
-  assert.ok(!/<h1[^>]*>\s*Заявки\s*<\/h1>/.test(html), 'прежнего заголовка «Заявки» больше нет')
-  assert.match(html, /class="eyebrow">«Свой ориентир»</, 'название проекта осталось плашкой над заголовком')
-  assert.ok(!/<p class="lead">/.test(html), 'описание «Войдите, чтобы…» убрано со страницы входа')
-  // названия вкладок в скрипте
-  assert.match(js, /document\.title = 'Вход — Панель администратора'/)
-  assert.match(js, /Панель администратора — Свой ориентир`/)
-  assert.ok(!/Заявки — Свой ориентир/.test(js))
+  const h1 = (src) => [...src.matchAll(/<h1>([^<]*)<\/h1>/g)].map((m) => m[1])
+  assert.deepEqual(h1(login), ['Панель администратора'], 'на форме входа')
+  assert.deepEqual(h1(top), ['Панель администратора'], 'и в шапке панели')
+  assert.ok(!h1(login).includes('Заявки') && !h1(top).includes('Заявки'), 'прежнего заголовка «Заявки» больше нет')
+  assert.match(login, /className="eyebrow">«Свой ориентир»</, 'название проекта осталось плашкой над заголовком')
+  assert.ok(!/<p className="lead">/.test(login), 'описание «Войдите, чтобы…» убрано со страницы входа')
+  // заголовок вкладки браузера
+  assert.match(login, /document\.title = 'Вход — Панель администратора'/)
+  assert.match(apps, /Панель администратора — Свой ориентир/)
+  assert.ok(!/Заявки — Свой ориентир/.test(apps))
 })
-
 test('оформление панели: шрифт сайта существует в public/, ничего не грузится из интернета', () => {
-  const css = fs.readFileSync(path.join(ROOT, 'server/admin/admin.css'), 'utf8')
+  const css = fs.readFileSync(path.join(ROOT, 'admin/src/admin.css'), 'utf8')
   const fonts = [...css.matchAll(/url\(['"]?(\/[^'")]+)['"]?\)/g)].map((m) => m[1])
   assert.ok(fonts.length >= 1, 'шрифт подключён')
   for (const f of fonts) assert.ok(fs.existsSync(path.join(ROOT, 'public', f)), `${f} не найден в public/ — после «npm run build» он окажется в dist и будет отдан сервером`)
   assert.ok(!/@import|https?:\/\//.test(css), 'в стилях панели нет обращений к чужим сайтам (их всё равно заблокирует политика безопасности)')
-  assert.match(css, /font-family: 'Tilda Sans VF', system-ui/, 'при отсутствии шрифта — запасной системный')
+  assert.match(css, /--font-main: 'Tilda Sans VF', 'Onest', system-ui/, 'при отсутствии шрифта — запасной системный')
   assert.match(css, /--mint: #e1f0eb/i, 'палитра сайта')
+})
+
+test('оформление панели: шрифты и кнопки — как на сайте', () => {
+  const admin = fs.readFileSync(path.join(ROOT, 'admin/src/admin.css'), 'utf8')
+  const site = fs.readFileSync(path.join(ROOT, 'src/styles.css'), 'utf8')
+  const token = (css, name) => new RegExp(`--${name}:\\s*([^;]+);`).exec(css)?.[1].trim()
+  // один и тот же набор шрифтов под теми же именами: правка на сайте должна доезжать и до панели
+  assert.equal(token(admin, 'font-main'), token(site, 'font-main'), 'основной шрифт панели = сайта')
+  assert.equal(token(admin, 'font-accent'), token(site, 'font-accent'), 'акцентный шрифт панели = сайта')
+  assert.match(admin, /font-family: var\(--font-main\)/, 'панель набрана основным шрифтом сайта')
+  assert.match(admin, /html \{ font-size-adjust: \.47;/, 'тот же font-size-adjust, что у сайта')
+  assert.match(site, /font-size-adjust: \.47/)
+  // поля ввода и кнопки наследуют шрифт страницы, а не системный
+  assert.match(admin, /input, select, textarea \{[^}]*font: inherit/s, 'поля ввода — шрифтом страницы')
+  // кнопки панели — «таблетки», как на сайте
+  assert.match(admin, /\.btn, \.btn-icon, \.rte-btn[^{]*\{[^}]*border-radius: 999px/s, 'кнопки панели — таблетки')
+  assert.match(admin, /\.btn\.primary \{ background: var\(--brand\); color: #fff; \}/, 'главная кнопка — сплошная зелёная')
 })

@@ -1,0 +1,289 @@
+// Группа-раздел: шапка с операциями, окна внутри; deleted — ждёт восстановления.
+// Операции: скрыть/показать (глаз), порядок — перетаскиванием за ручку (карточка едет
+// за курсором — dragGhost.js) или шагом с клавиатуры, переименовать (карандаш),
+// перекрасить (свой раздел), удалить с восстановлением. Бургер-меню — история и возврат.
+import { useRef, useState } from 'react'
+import { api } from '../../api.js'
+import { useToast } from '../../toast.jsx'
+import { chevronIcon, eyeIcon, pencilIcon, trashIcon, Grip } from '../icons.jsx'
+import SiteSelect from '../SiteSelect.jsx'
+import ConfirmDialog from '../ConfirmDialog.jsx'
+import WindowCard from './WindowCard.jsx'
+import GlossaryEditor from './GlossaryEditor.jsx'
+import TariffsBody from './TariffsBody.jsx'
+import BlockMenu from './BlockMenu.jsx'
+import { startGhostDrag } from './dragGhost.js'
+import { readCollapsed, writeCollapsed } from './collapsed.js'
+
+// подсказки к разделам, у которых есть особенности
+const PAGE_NOTES = {
+  handy: 'Заголовок «Подручный» на странице нарисован картинкой — переименование меняет пункт меню, а не сам заголовок.',
+  glossary: 'Ниже — весь алфавит сайта: наполните термины по каждой букве. Термины покажутся в окнах букв на сайте.',
+  tariffs: 'Ниже — текст и карточки тарифов. Окна-разделы, если добавить, встанут под карточками.',
+}
+
+export default function PageGroup({ page, pages, palette, sections, content, deleted = false, onSaved, dragStart, dragEnd, dragOver, dropPage, dropWindow, dropMark, winOrder, applyPageOrder, applyWindowOrder }) {
+  const toast = useToast()
+  const [collapsed, setCollapsed] = useState(() => (deleted ? false : readCollapsed().has(page.key)))
+  const [renaming, setRenaming] = useState(false)
+  const [colorPop, setColorPop] = useState(false)
+  const [colorPick, setColorPick] = useState(null)
+  const [confirming, setConfirming] = useState(false)
+  const [showAdd, setShowAdd] = useState(false)
+
+  const colorOptions = palette.map((p) => ({ value: p.key, label: p.label, swatch: p.hex }))
+
+  const fail = (ex) => { if (ex.status !== 401) toast(Object.values(ex.data?.fields || {})[0] || ex.message, true) }
+
+  // окна раздела: на время анимации перестановки — оптимистичный порядок
+  const overrideKeys = winOrder?.[page.key]
+  const windows = overrideKeys
+    ? overrideKeys.map((k) => sections.find((s) => s.key === k)).filter(Boolean)
+    : sections.filter((s) => s.page === page.key)
+  const windowKeys = windows.map((s) => s.key)
+
+  const i = pages.findIndex((x) => x.key === page.key)
+
+  const toggle = () => {
+    const next = !collapsed
+    setCollapsed(next)
+    const set = readCollapsed()
+    if (next) set.add(page.key); else set.delete(page.key)
+    writeCollapsed(set)
+  }
+
+  const movePage = async (dir) => {
+    const order = pages.map((p) => p.key)
+    const at = order.indexOf(page.key)
+    const to = at + (typeof dir === 'number' ? dir : dir === 'up' ? -1 : 1)
+    if (at < 0 || to < 0 || to >= order.length) return
+    ;[order[at], order[to]] = [order[to], order[at]]
+    await applyPageOrder(order)
+  }
+
+  const setHidden = async (hidden) => {
+    try {
+      await api(`/api/admin/pages/${page.key}`, { method: 'PUT', body: { hidden } })
+      toast(hidden ? `Раздел «${page.title}» скрыт с сайта` : `Раздел «${page.title}» снова виден на сайте`)
+      await onSaved()
+    } catch (ex) { fail(ex) }
+  }
+
+  const restore = async () => {
+    try {
+      await api(`/api/admin/pages/${page.key}/restore`, { method: 'POST' })
+      toast(`Раздел «${page.title}» восстановлен на сайте`)
+      await onSaved()
+    } catch (ex) { fail(ex) }
+  }
+
+  const rename = async (title) => {
+    if (!title) return
+    try {
+      await api(`/api/admin/pages/${page.key}`, { method: 'PUT', body: { title } })
+      toast(`Раздел переименован: «${title}»`)
+      setRenaming(false)
+      await onSaved()
+    } catch (ex) { fail(ex) }
+  }
+
+  const paint = async (color) => {
+    try {
+      await api(`/api/admin/pages/${page.key}`, { method: 'PUT', body: { color } })
+      toast(`Раздел «${page.title}» перекрашен`)
+      setColorPop(false)
+      await onSaved()
+    } catch (ex) { fail(ex) }
+  }
+
+  // удаление — из всплывающего окна; строка-ошибка вернётся в окно, успех — undefined
+  const remove = async () => {
+    try {
+      await api(`/api/admin/pages/${page.key}`, { method: 'DELETE' })
+      toast(`Раздел «${page.title}» удалён с сайта — восстановить можно внизу страницы`)
+      await onSaved()
+      return null
+    } catch (ex) {
+      if (ex.status === 401) return 'Сессия истекла — войдите снова'
+      return Object.values(ex.data?.fields || {})[0] || ex.message
+    }
+  }
+
+  // ── перетаскивание раздела за ручку в шапке (или шаг вверх/вниз с клавиатуры) ──
+  // сам раздел-карточка едет за курсором в пределах списка разделов — startGhostDrag
+  const rootRef = useRef(null)
+  const gripKey = (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return
+    e.preventDefault()
+    movePage(e.shiftKey ? -1 : 1)
+  }
+  const isDropTarget = dropMark && dropMark.type === 'page' && dropMark.key === page.key
+  const dropCls = isDropTarget ? (dropMark.before ? ' drop-before' : ' drop-after') : ''
+
+  // в глоссарии новые блоки не добавляют: там термины по буквам
+  const canAddWindows = !deleted && page.key !== 'glossary'
+  const addLabel = page.key === 'tariffs' ? '+ Добавить новый блок' : '+ Добавить'
+
+  // ── шапка группы ──
+  const head = (
+    <div className="pg-head">
+      <span
+        className="pg-drag"
+        draggable
+        role="button"
+        tabIndex="0"
+        title="Перетащите, чтобы поменять разделы местами"
+        aria-label={`Перетащить раздел «${page.title}» — или используйте Enter на ручке`}
+        onKeyDown={gripKey}
+        onDragStart={(e) => {
+          dragStart({ type: 'page', key: page.key })
+          e.dataTransfer.effectAllowed = 'move'
+          try { e.dataTransfer.setData('text/plain', page.key) } catch { /* ignore */ }
+          startGhostDrag(e, rootRef.current) // взятый раздел едет за курсором в пределах вкладки
+        }}
+        onDragEnd={dragEnd}
+      >
+        <Grip cls="pg-drag-grip" />
+      </span>
+      <h2>{page.title}</h2>
+      <span className="pg-key">{page.custom ? `#${page.key} · свой` : `#${page.key}`}</span>
+      {deleted ? <span className="pg-flag is-deleted">Удалён с сайта</span> : page.hidden ? <span className="pg-flag">Скрыт с сайта</span> : null}
+      <div className="pg-ops">
+        {deleted ? (
+          <button className="btn small" type="button" title="Раздел снова появится на сайте со своими окнами" onClick={restore}>Восстановить на сайт</button>
+        ) : (
+          <>
+            <button
+              className={`pg-ico${page.hidden ? ' is-off' : ''}`}
+              type="button"
+              title={page.hidden ? 'Вернуть раздел на сайт' : 'Скрыть раздел с сайта'}
+              aria-label={page.hidden ? `Вернуть раздел «${page.title}» на сайт` : `Скрыть раздел «${page.title}» с сайта`}
+              aria-pressed={page.hidden}
+              onClick={() => setHidden(!page.hidden)}
+            >{eyeIcon(page.hidden)}</button>
+            <button
+              className="pg-ico"
+              type="button"
+              title="Переименовать раздел"
+              aria-label={`Переименовать раздел «${page.title}»`}
+              onClick={() => setRenaming(true)}
+            >{pencilIcon()}</button>
+            {page.custom && (
+              <button className="btn small" type="button" title="Перекрасить значок и пункт меню" onClick={() => setColorPop(true)}>Цвет</button>
+            )}
+            <button className="btn-icon small danger" type="button" title="Удалить раздел…" aria-label={`Удалить раздел «${page.title}»`} onClick={() => setConfirming(true)}>{trashIcon()}</button>
+            <BlockMenu blockKey={`page:${page.key}`} label={`раздела «${page.title}»`} onSaved={onSaved} />
+            {colorPop && (
+              <span className="pg-color-pop">
+                <SiteSelect options={colorOptions} value={colorPick || palette.find((x) => x.hex === page.hex)?.key || 'mint'} ariaLabel="Цвет раздела" onChange={setColorPick} />
+                <button className="btn small primary" type="button" onClick={() => paint(colorPick || 'mint')}>ОК</button>
+                <button className="btn small" type="button" onClick={() => setColorPop(false)}>Отмена</button>
+              </span>
+            )}
+          </>
+        )}
+      </div>
+      <button
+        className="pg-toggle"
+        type="button"
+        title={collapsed ? 'Развернуть раздел' : 'Свернуть раздел'}
+        aria-label={`Свернуть или развернуть раздел «${page.title}»`}
+        aria-expanded={!collapsed}
+        onClick={toggle}
+      >
+        <span className={`pg-chevron${collapsed ? ' is-collapsed' : ''}`} aria-hidden="true">{chevronIcon()}</span>
+      </button>
+    </div>
+  )
+
+  const renameRow = (
+    <div className="pg-rename">
+      <input
+        name="title"
+        maxLength="120"
+        defaultValue={page.title}
+        aria-label="Название раздела"
+        autoFocus
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') { e.preventDefault(); rename(e.currentTarget.value.trim()) }
+          if (e.key === 'Escape') setRenaming(false)
+        }}
+      />
+      <button className="btn small primary" type="button" onClick={(e) => rename(e.currentTarget.closest('.pg-rename').querySelector('input').value.trim())}>Сохранить</button>
+      <button className="btn small" type="button" onClick={() => setRenaming(false)}>Отмена</button>
+    </div>
+  )
+
+  // ── тело раздела: сворачивается «шевроном»; внутри — окна и кнопка добавления ──
+  const body = (
+    <div className="pg-windows" hidden={collapsed}>
+      {page.key === 'glossary' && !deleted && <GlossaryEditor letters={content.letters} terms={content.terms} onSaved={onSaved} />}
+      {page.key === 'tariffs' && !deleted && <TariffsBody tariffIntro={content.tariffIntro} tariffs={content.tariffs} palette={palette} onSaved={onSaved} />}
+      {/* в «Тарифах» окна-разделы стоят отдельно от карточек тарифов — отделяем их подзаголовком */}
+      {page.key === 'tariffs' && !deleted && (
+        <div className="pg-subtitle">
+          <h3>Окна-разделы</h3>
+          <span className="cc-key">папки, которые встанут на сайт под карточками тарифов</span>
+        </div>
+      )}
+      {windows.map((s) => (
+        <WindowCard
+          key={s.key}
+          section={s}
+          pages={pages}
+          palette={palette}
+          sections={sections}
+          pageWindowKeys={windowKeys}
+          applyWindowOrder={applyWindowOrder}
+          onSaved={onSaved}
+          dragStart={dragStart}
+          dragEnd={dragEnd}
+          dragOver={dragOver}
+          dropWindow={dropWindow}
+          dropMark={dropMark}
+        />
+      ))}
+      {!windows.length && !PAGE_NOTES[page.key] && page.key !== 'glossary' && page.key !== 'tariffs' && (
+        <p className="hint muted pg-empty">В этом разделе окон-разделов нет — добавьте первым кнопкой «+ Добавить».</p>
+      )}
+      {windows.length && PAGE_NOTES[page.key] ? <p className="hint muted pg-empty">{PAGE_NOTES[page.key]}</p> : null}
+      {canAddWindows && !showAdd && (
+        <button className="add-window" type="button" onClick={() => setShowAdd(true)}>{addLabel}</button>
+      )}
+      {canAddWindows && showAdd && (
+        <WindowCard
+          section={null}
+          presetPage={page.key}
+          pages={pages}
+          palette={palette}
+          sections={sections}
+          onSaved={onSaved}
+          onCancel={() => setShowAdd(false)}
+          autoFocusTitle
+        />
+      )}
+    </div>
+  )
+
+  return (
+    <section
+      ref={rootRef}
+      className={`pgroup${page.hidden && !deleted ? ' is-hidden' : ''}${deleted ? ' is-deleted' : ''}${collapsed && !deleted ? ' is-collapsed' : ''}${dropCls}`}
+      data-page-key={page.key}
+      onDragOver={(e) => dragOver('page', page.key, e)}
+      onDrop={(e) => dropPage(page.key)}
+    >
+      {renaming ? renameRow : head}
+      {confirming && (
+        <ConfirmDialog
+          title={`Удалить раздел «${page.title}»?`}
+          message={`Раздел «${page.title}» исчезнет с сайта: пункт меню, заголовок и папки. Окна-разделы внутри сохранятся в панели — раздел можно будет восстановить.`}
+          confirmLabel="Да, удалить с сайта"
+          onConfirm={remove}
+          onCancel={() => setConfirming(false)}
+        />
+      )}
+      {body}
+    </section>
+  )
+}

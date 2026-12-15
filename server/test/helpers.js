@@ -21,7 +21,7 @@ export async function startApp({ env = {}, tweak, fetchImpl, dataDir, distDir } 
   const url = `http://127.0.0.1:${server.address().port}`
   return {
     url, config, app, root,
-    async close() { app.stop(); server.closeAllConnections?.(); await new Promise((ok) => server.close(ok)); fs.rmSync(root, { recursive: true, force: true }) },
+    async close() { server.closeAllConnections?.(); await new Promise((ok) => server.close(ok)); await app.stop(); fs.rmSync(root, { recursive: true, force: true }) },
   }
 }
 

@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "start": "node server/index.js",
     "server": "node --watch server/index.js",
-    "test": "node --test server/test/server.test.js server/test/static.test.js server/test/admin.test.js server/test/env.test.js server/test/email.test.js"
+    "test": "node --test server/test/server.test.js server/test/static.test.js server/test/admin.test.js server/test/env.test.js server/test/email.test.js server/test/regressions.test.js server/test/lists.test.js"
   },
   "dependencies": {
     "react": "^18.3.1",

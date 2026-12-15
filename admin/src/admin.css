@@ -1,5 +1,6 @@
-/* Админ-панель «Свой ориентир». Оформлена в палитре и шрифте основного сайта: шрифт Tilda Sans берётся из /fonts
-   (папка public проекта; если сайт ещё не собран — вместо него системный шрифт). Библиотек и шрифтов из интернета нет. */
+/* Админ-панель «Свой ориентир». Оформлена в палитре и шрифтах основного сайта: те же два шрифта (Tilda Sans — основной,
+   Balsamiq Sans — акцентный) под теми же именами переменных, что на сайте (--font-main, --font-accent). Файлы шрифтов
+   берутся из /fonts (папка public проекта; если сайт ещё не собран — вместо них системный шрифт). Шрифтов из интернета нет. */
 @font-face {
   font-family: 'Tilda Sans VF';
   src: url('/fonts/TildaSans-VF.woff2') format('woff2');
@@ -20,7 +21,9 @@
   --danger: #a12a2a;
   --focus: #1c7a6a;
   --radius: 14px;
-  font-family: 'Tilda Sans VF', system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-main: 'Tilda Sans VF', 'Onest', system-ui, sans-serif;   /* как на сайте */
+  --font-accent: 'Balsamiq Sans', system-ui, cursive;             /* как на сайте */
+  font-family: var(--font-main);
   color: var(--ink);
   background: var(--bg);
   font-size: 16px;
@@ -28,6 +31,7 @@
 }
 
 * { box-sizing: border-box; }
+html { font-size-adjust: .47; } /* как на сайте: акцентный шрифт не выглядит мельче основного */
 html, body { margin: 0; }
 body { min-height: 100vh; }
 [hidden] { display: none !important; }
@@ -35,26 +39,46 @@ h1, h2 { margin: 0; line-height: 1.2; }
 .muted { color: var(--muted); }
 .spacer { flex: 1; }
 
-/* ───── Кнопки и поля ───── */
-.btn, .icon-btn {
-  font: inherit;
+/* ───── Кнопки: единый вид с сайтом ─────
+   Главная кнопка — сплошная зелёная «таблетка» с белым жирным текстом, как «Записаться» на сайте; при наведении
+   светлеет (brightness), как кнопки сайта. Остальные — мятные «таблетки», как меню сайта. Опасные — розовые.
+   Фокус с клавиатуры — обводка 3px, как на сайте. */
+.btn, .btn-icon, .rte-btn, .ss-mini .ss-btn {
+  font: inherit; font-weight: 700;
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  padding: 9px 16px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--card);
-  color: var(--ink);
+  border: 0;
+  border-radius: 999px;
+  background: var(--mint);
+  color: var(--mint-ink);
   cursor: pointer;
   text-decoration: none;
   white-space: nowrap;
+  transition: filter .15s, background-color .2s, color .2s;
 }
-.btn:hover { border-color: #c9c2b2; background: #faf8f3; }
-.btn:disabled { opacity: .5; cursor: default; }
-.btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600; }
-.btn.primary:hover { background: #166b60; }
-.btn.danger { color: var(--danger); border-color: #e3c4c4; }
-.btn.danger:hover { background: #fbefef; }
-.icon-btn { padding: 2px 12px; font-size: 26px; line-height: 1.2; border-color: transparent; background: transparent; color: var(--muted); }
+.btn { padding: 10px 20px; }
+.btn:hover, .btn-icon:hover, .rte-btn:hover, .ss-mini .ss-btn:hover { filter: brightness(.95); }
+.btn:disabled { opacity: .5; cursor: default; filter: none; }
+.btn:focus-visible, .btn-icon:focus-visible, .rte-btn:focus-visible, .ss-mini .ss-btn:focus-visible, .btn-file:focus-visible { outline: 3px solid var(--brand); outline-offset: 3px; }
+.btn.primary { background: var(--brand); color: #fff; }
+.btn.primary:hover { filter: brightness(1.12); }
+.btn.danger { background: #fbe9e9; color: var(--danger); }
+
+/* «Выбрать файл…» — та же зелёная таблетка */
+.btn-file { background: var(--brand); color: #fff; }
+.btn-file:hover { filter: brightness(1.12); }
+
+/* иконка-кнопка (корзина и другие): такая же таблетка, только уже */
+.btn-icon { width: 38px; height: 36px; padding: 0; }
+.btn-icon.danger { background: #fbe9e9; color: var(--danger); }
+.btn-icon.small { width: 32px; height: 30px; }
+.icon-btn {
+  font: inherit;
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 2px 12px; font-size: 26px; line-height: 1.2;
+  border: 1px solid transparent; border-radius: 10px;
+  background: transparent; color: var(--muted);
+  cursor: pointer;
+}
 .icon-btn:hover { background: #f0ece2; color: var(--ink); }
 
 input, select, textarea {
@@ -95,6 +119,8 @@ textarea { resize: vertical; }
   box-shadow: 0 14px 40px #1c2a2722;
   max-height: 300px; overflow: auto;
 }
+/* небольшое вертикальное разделение между пунктами: подсвеченные пункты не сливаются */
+.ss-pop li + li { margin-top: 4px; }
 .ss-opt {
   font: inherit;
   display: flex; align-items: center; gap: 8px;
@@ -108,8 +134,6 @@ textarea { resize: vertical; }
 .ss-opt.is-picked { background: var(--mint); color: var(--mint-ink); font-weight: 700; }
 .ss-opt .ss-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ss-opt .ss-swatch { width: 12px; height: 12px; }
-.ss-mini .ss-btn { padding: 5px 8px; font-size: 13px; border-radius: 8px; gap: 6px; }
-.ss-mini .ss-btn svg { width: 12px; height: 12px; }
 .ss-mini .ss-pop { max-height: 240px; }
 .ss-filter .ss-btn, .ss-status .ss-btn { border-radius: 10px; }
 /* компактное поле статуса в карточке заявки: сам список — шире, названия статусов целиком */
@@ -118,22 +142,18 @@ textarea { resize: vertical; }
 /* ───── Мини-редактор текста ───── */
 .rte { display: grid; gap: 8px; }
 /* все инструменты — в один ряд: кнопки компактные, перенос запрещён */
-.rte-bar { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
-.rte-btn {
-  font: inherit; font-size: 14px;
-  display: inline-flex; align-items: center; gap: 5px;
-  min-width: 32px; padding: 5px 10px;
-  border: 1px solid var(--line); border-radius: 8px;
-  background: #fff; color: var(--ink);
-  cursor: pointer;
-}
+.rte-bar { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; padding-bottom: 2px; }
+.rte-btn { font-size: 14px; min-width: 34px; height: 32px; padding: 0 11px; }
 .rte-btn b { font-weight: 800; }
-.rte-btn:hover { border-color: #c9c2b2; background: #faf8f3; }
-.rte-btn:active { background: var(--mint); border-color: var(--brand); color: var(--mint-ink); }
+/* «включено» — сплошная зелёная заливка, как у активной вкладки: отличается от наведения (оно лишь чуть темнее мяты) */
+.rte-btn.is-on { background: var(--brand); color: #fff; }
+.rte-btn.is-on:hover { filter: brightness(1.12); }
+.rte-list svg { display: block; }
 .rte-sep { width: 1px; height: 22px; background: var(--line); flex: none; }
-/* «очистить» — компактный крестик: тулбар помещается в один ряд */
-.rte-clear { color: var(--muted); justify-content: center; padding: 5px 9px; }
-.rte-clear-x { font-size: 12px; line-height: 1; }
+.rte-clear { justify-content: center; }
+.rte-clear-x { font-size: 14px; line-height: 1; }
+.ss-mini .ss-btn { height: 32px; padding: 0 12px; font-size: 13px; gap: 6px; }
+.ss-mini .ss-btn svg { width: 12px; height: 12px; }
 .rte-area {
   font: inherit; color: var(--ink);
   padding: 9px 12px;
@@ -151,7 +171,13 @@ textarea { resize: vertical; }
   color: var(--muted);
   pointer-events: none;
 }
-.rte-area .ff-accent { font-family: 'Balsamiq Sans', 'Comic Sans MS', cursive; }
+.rte-area .ff-accent { font-family: var(--font-accent); }
+/* текст в полях — теми же шрифтами, что на сайте: вступление и тексты тарифов — акцентным, остальное — основным */
+.rte-area.fx-accent { font-family: var(--font-accent); font-size: 15.2px; line-height: 1.3; }
+.rte-area.fx-accent-bold { font-family: var(--font-accent); font-size: 17px; font-weight: 700; line-height: 1.3; }
+input.fx-label { font-family: var(--font-accent); font-weight: 700; }          /* название папки-окна — как подпись папки */
+input.fx-name { font-family: var(--font-accent); font-weight: 600; }           /* название тарифа — как на карточке */
+input.fx-tintro { font-family: var(--font-accent); font-weight: 700; }         /* короткое описание тарифа — как на карточке */
 .rte-area .tc-ink { color: #343a36; }
 .rte-area .tc-mint { color: #19786f; }
 .rte-area .tc-green { color: #2d4b46; }
@@ -184,8 +210,10 @@ textarea { resize: vertical; }
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 :focus-visible { outline: 3px solid color-mix(in srgb, var(--focus) 45%, transparent); outline-offset: 1px; }
-label { display: grid; gap: 6px; font-size: 14px; color: var(--muted); }
-label > input, label > select, label > textarea { color: var(--ink); font-size: 16px; }
+label, .field { display: grid; gap: 6px; font-size: 14px; color: var(--muted); }
+label > input, label > select, label > textarea, .field > input { color: var(--ink); font-size: 16px; }
+/* поле с редактором — не <label>: иначе наведение на любой текст внутри «нажимало» бы первую кнопку редактора («Ж») */
+.field-label { display: block; }
 .error { margin: 0; color: var(--danger); font-size: 14px; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
 
@@ -248,9 +276,9 @@ label > input, label > select, label > textarea { color: var(--ink); font-size: 
 .top-nav .muted { color: #b9cdc7; font-size: 14px; }
 .top .link { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
 .top .short { display: none; }
-.top .btn { background: transparent; color: #fff; border-color: #ffffff55; padding: 6px 14px; }
-.top .btn:hover { background: #ffffff1f; }
-.page { max-width: 1240px; margin: 0 auto; padding: 22px 24px 40px; display: grid; gap: 18px; }
+.top .btn { background: transparent; color: #fff; border: 1px solid #ffffff55; padding: 6px 14px; }
+.top .btn:hover { background: #ffffff1f; filter: none; }
+.page { max-width: 1200px; margin: 0 auto; padding: 22px 24px 40px; display: grid; gap: 18px; }
 
 /* ───── Сводка ───── */
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
@@ -268,7 +296,7 @@ label > input, label > select, label > textarea { color: var(--ink); font-size: 
 
 /* ───── Заявки ─────
    Сводка, панель поиска, таблица и пагинатор — разделы страницы заявок:
-   между ними такой же вертикальный отступ, как между блоками вкладки «Контент» */
+   между ними такой же вертикальный отступ, как между блоками вкладки «Основной контент» */
 #tab-apps { display: grid; gap: 18px; }
 
 /* ───── Панель поиска ─────
@@ -300,7 +328,7 @@ td .contact:hover { text-decoration: underline; }
 td.note { color: var(--muted); font-size: 14px; max-width: 240px; }
 .clip { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
 .tariff-chip {
-  display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 13px; font-weight: 600;
+  display: inline-block; padding: 2px 10px; border-radius: 15px; font-size: 13px; font-weight: 600;
   /* цвет тарифа приходит через --tc из панели; без него — нейтральный зелёный сайта */
   background: color-mix(in srgb, var(--tc, #2d4b46) 14%, #fff);
   color: color-mix(in srgb, var(--tc, #2d4b46) 85%, #000);
@@ -328,31 +356,58 @@ td.note { color: var(--muted); font-size: 14px; max-width: 240px; }
 .tab:hover { background: #d2e7de; }
 .tab[aria-selected="true"] { background: var(--brand); color: #fff; }
 
-/* ───── Контент сайта: разделы страницы и их окна ───── */
+/* ───── Основной контент: разделы страницы и их окна ───── */
 /* Вертикальные отступы между разделами: вкладка — сетка, разделы расходятся на 28px */
-#tab-content { display: grid; gap: 28px; }
-.content-lead { margin: 0; font-size: 14px; line-height: 1.5; max-width: 880px; }
-.pgroup { border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); max-width: 912px; }
-.pg-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 13px 16px; background: #faf8f3; border-bottom: 1px solid var(--line); border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0; }
+#tab-content, #tab-privacy { display: grid; gap: 28px; }
+/* единый стиль блоков-разделов: приветственный блок, «Добавить раздел», группы разделов,
+   окна, текст и карточки тарифов, политика — одна рамка, скругление и тень; заголовки одного размера и цвета */
+#tab-content .card,
+#tab-privacy .card,
+#tab-content .pgroup { border-color: #d9d2c2; box-shadow: 0 8px 26px #1c2a2714; }
+.content-lead { margin: 0; font-size: 14px; line-height: 1.5; }
+/* обёртка списка разделов: между собой разделяются так же, как вся вкладка */
+.pg-groups { display: grid; gap: 28px; }
+.pg-groups > * { min-width: 0; } /* группа разделов не шире экрана телефона */
+.pgroup {
+  border: 1px solid #d9d2c2;
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: 0 8px 26px #1c2a2714; /* карточка заметно отделяется от фона страницы */
+}
+.pg-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 13px 16px; background: var(--card); border-bottom: 1px solid var(--line); border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0; }
+/* фон заголовка — всегда var(--card): при сворачивании и разворачивании не меняется;
+   свёрнутый раздел — те же цвет и рамка, но со скруглением всех углов */
+.pgroup.is-collapsed { border-color: #c7bfae; box-shadow: 0 10px 32px #1c2a2724; }
+.pgroup.is-collapsed .pg-head { background: var(--card); border-bottom-color: transparent; border-radius: calc(var(--radius) - 1px); }
 .pg-head h2 { font-size: 18px; color: var(--brand-dark); }
 .pg-key { font-size: 13px; color: var(--muted); }
 .pg-flag { padding: 3px 10px; border-radius: 999px; background: #fef3c7; color: #92400e; font-size: 12px; font-weight: 700; white-space: nowrap; }
 .pg-flag.is-deleted { background: #fdeaea; color: var(--danger); }
 .pg-ops { margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.btn.small { padding: 5px 11px; font-size: 13px; border-radius: 8px; }
-.pg-rename { display: flex; gap: 8px; padding: 12px 16px; background: #fdfcf9; border-bottom: 1px solid var(--line); }
+.btn.small { padding: 6px 14px; font-size: 13px; }
+/* строка переименования — та же шапка (цвет var(--card) и скругление сверху): блок остаётся скруглённым, заголовок того же цвета */
+.pg-rename { display: flex; gap: 8px; padding: 13px 16px; background: var(--card); border-bottom: 1px solid var(--line); border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0; }
 .pg-rename input { flex: 1; min-width: 0; }
 .pg-confirm { margin: 0; border: 0; border-radius: 0; border-bottom: 1px solid #e3c4c4; background: #fdf6f6; }
 .pgroup > .error { margin: 0; padding: 10px 16px 0; }
-.pg-windows { padding: 14px 16px; display: grid; gap: 12px; background: #f8f4ec; }
+.pg-windows { padding: 14px 16px; display: grid; gap: 12px; background: #f8f4ec; border-radius: 0 0 calc(var(--radius) - 1px) calc(var(--radius) - 1px); } /* развёрнутый раздел скруглён снизи так же, как сверху: внутренняя подложка повторяет скругление рамки */
+/* подзаголовок-разделитель: отделяет окна-разделы от карточек тарифов */
+.pg-subtitle {
+  display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap;
+  margin-top: 8px; padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.pg-subtitle h3 { margin: 0; font-size: 15px; color: var(--brand-dark); }
 .pgroup.is-hidden .pg-windows { opacity: .55; }
 .pgroup.is-deleted { border-style: dashed; }
 .pgroup.is-deleted .pg-windows { opacity: .6; }
 .pg-empty { margin: 0; }
 .pg-deleted-title { margin: 12px 0 -12px; font-size: 18px; color: var(--muted); }
-.content-card { padding: 18px; display: grid; gap: 12px; max-width: 880px; }
+.content-card { padding: 18px; display: grid; gap: 12px; }
 .content-card.add { border-style: dashed; border-color: #c9c2b2; background: #fdfcf9; }
-.cc-head h2 { font-size: 18px; color: var(--brand-dark); display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+/* шапка карточки окна: ручка перетаскивания — слева от заголовка */
+.cc-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.cc-head h2 { font-size: 18px; color: var(--brand-dark); display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; min-width: 0; margin: 0; }
 .cc-key { font-size: 13px; font-weight: 400; color: var(--muted); }
 .cc-row { display: grid; grid-template-columns: minmax(0, 1fr) 200px 240px; gap: 12px; }
 .cc-builtin { font-size: 13px; text-align: right; }
@@ -368,6 +423,11 @@ td.note { color: var(--muted); font-size: 14px; max-width: 240px; }
 dialog { border: 0; padding: 0; border-radius: 18px; width: min(560px, calc(100vw - 24px)); max-height: calc(100vh - 24px); color: var(--ink); background: var(--card); box-shadow: 0 20px 60px #0004; }
 dialog::backdrop { background: #1c2a27a6; }
 .detail { padding: 22px; display: grid; gap: 14px; }
+
+/* всплывающее подтверждение удаления — поверх любого места панели */
+.confirm-dialog { width: min(460px, calc(100vw - 24px)); padding: 22px; display: grid; gap: 12px; }
+.confirm-dialog h2 { font-size: 18px; color: var(--brand-dark); }
+.confirm-dialog p { margin: 0; line-height: 1.5; }
 .detail-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .detail-head h2 { font-size: 22px; color: var(--brand-dark); }
 .fields { margin: 0; display: grid; gap: 10px; padding: 14px; background: #faf8f3; border-radius: 12px; }
@@ -375,7 +435,7 @@ dialog::backdrop { background: #1c2a27a6; }
 .fields dt { color: var(--muted); font-size: 14px; }
 .fields dd { margin: 0; word-break: break-word; white-space: pre-wrap; }
 .fields a { color: var(--brand); }
-.detail-actions { display: flex; align-items: center; gap: 10px; }
+.detail-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .confirm { padding: 14px; border: 1px solid #e3c4c4; background: #fdf6f6; border-radius: 12px; display: flex; flex-wrap: wrap; gap: 10px; }
 .confirm p { margin: 0 0 4px; flex-basis: 100%; font-size: 14px; }
 
@@ -383,8 +443,11 @@ dialog::backdrop { background: #1c2a27a6; }
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--brand-dark); color: #fff; padding: 11px 20px; border-radius: 999px; box-shadow: 0 8px 30px #0003; z-index: 10; max-width: calc(100vw - 32px); }
 .toast.bad { background: var(--danger); }
 
-/* ───── Разделы: сворачивание и перетаскивание ───── */
-
+/* ───── Разделы: сворачивание и перетаскивание ─────
+   Раздел тащится за ручку в шапке — сам раздел-карточка едет за курсором (dragGhost.js):
+   виден «взятый» вид — приподнят над остальными, в рамке цвета сайта, полупрозрачен;
+   события перетаскивания проходят сквозь него — маркеры «до/после» срабатывают на
+   разделах под курсором. */
 /* ручка перетаскивания — слева в шапке раздела */
 .pg-drag {
   flex: none;
@@ -400,11 +463,41 @@ dialog::backdrop { background: #1c2a27a6; }
 .pg-drag:hover { background: #f0ece2; color: var(--ink); }
 .pg-drag:active { cursor: grabbing; }
 .pg-drag-grip { font-size: 18px; line-height: 1; letter-spacing: 1px; }
-.pgroup.is-dragging { opacity: .55; }
 
-/* маркеры, куда встанет перетащенный раздел */
-.pgroup.drop-before { box-shadow: inset 0 3px 0 var(--brand); }
-.pgroup.drop-after { box-shadow: inset 0 -3px 0 var(--brand); }
+/* взятая карточка — общий вид для разделов, окон и тарифов: едет за курсором,
+   приподнята, полупрозрачна; pointer-events:none — события идут на карточки под ней.
+   Селектор с #tab-content — иначе общий рамочный стиль вкладки перебивает рамку и тень */
+#tab-content .pgroup.is-dragging, #tab-content .content-card.is-dragging, #tab-content .tg-tariff.is-dragging {
+  z-index: 30;
+  pointer-events: none;
+  opacity: .85;
+  border-color: var(--brand);
+  box-shadow: 0 18px 44px #1c2a2733;
+}
+
+/* глаз «скрыть с сайта» и карандаш «переименовать» — круглые кнопки-иконки рядом
+   друг с другом, как круглая кнопка сворачивания и глаз у тарифа; скрытый раздел — погашенный глаз */
+.pg-ico {
+  font: inherit;
+  flex: none;
+  display: inline-grid; place-items: center;
+  width: 34px; height: 34px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--mint-ink);
+  cursor: pointer;
+  transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+}
+.pg-ico:hover { background: var(--mint); border-color: var(--brand); }
+.pg-ico.is-off { color: var(--muted); }
+.pg-ico.is-off:hover { color: var(--mint-ink); }
+
+/* маркеры, куда встанет перетащенный раздел (префикс #tab-content — чтобы общий
+   стиль рамки вкладки не перебивал полоску-маркер) */
+#tab-content .pgroup.drop-before { box-shadow: inset 0 3px 0 var(--brand); }
+#tab-content .pgroup.drop-after { box-shadow: inset 0 -3px 0 var(--brand); }
 
 /* «свернуть/развернуть» — круглая кнопка с шевроном сайта, справа в шапке раздела */
 .pg-toggle {
@@ -444,9 +537,65 @@ dialog::backdrop { background: #1c2a27a6; }
 .cc-drag:hover { background: #f0ece2; color: var(--ink); }
 .cc-drag:active { cursor: grabbing; }
 .cc-drag-grip { font-size: 15px; line-height: 1; letter-spacing: 1px; }
-.content-card.is-dragging { opacity: .55; }
-.content-card.drop-before { box-shadow: 0 3px 0 var(--brand); }
-.content-card.drop-after { box-shadow: 0 -3px 0 var(--brand); }
+#tab-content .content-card.drop-before { box-shadow: 0 3px 0 var(--brand); }
+#tab-content .content-card.drop-after { box-shadow: 0 -3px 0 var(--brand); }
+/* маркеры вставки для карточек тарифов — те же полоски «до/после» */
+#tab-content .tg-tariff.drop-before { box-shadow: 0 3px 0 var(--brand); }
+#tab-content .tg-tariff.drop-after { box-shadow: 0 -3px 0 var(--brand); }
+
+/* ───── бургер-меню блока: история изменений и возврат оригинала ───── */
+.bm-wrap { position: relative; display: inline-flex; flex: none; }
+.bm-btn {
+  font: inherit;
+  display: inline-grid; place-items: center;
+  width: 34px; height: 34px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.bm-btn:hover { background: #f0ece2; color: var(--ink); }
+.bm-btn[aria-expanded="true"] { background: var(--mint); color: var(--mint-ink); }
+.bm-pop {
+  position: absolute; right: 0; top: calc(100% + 4px);
+  z-index: 60; display: grid; gap: 2px;
+  min-width: 230px; padding: 6px;
+  background: #fff; border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: 0 14px 40px #1c2a2722;
+}
+.bm-item {
+  font: inherit;
+  display: flex; align-items: center; gap: 9px;
+  width: 100%; padding: 9px 11px;
+  border: 0; border-radius: 8px;
+  background: transparent; color: var(--ink);
+  cursor: pointer; text-align: left;
+}
+.bm-item:hover { background: var(--mint); color: var(--mint-ink); }
+.bm-item svg { flex: none; color: var(--mint-ink); }
+
+/* ───── история изменений блока ───── */
+.hist-dialog { width: min(660px, calc(100vw - 24px)); padding: 22px; display: grid; gap: 12px; }
+.hist-dialog h2 { font-size: 20px; color: var(--brand-dark); }
+.hist-list { display: grid; gap: 10px; max-height: 52vh; overflow: auto; }
+.hist-item {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line); border-radius: 12px;
+  background: #faf8f3;
+}
+.hist-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; grid-column: 1 / -1; }
+.hist-when { font-weight: 600; font-size: 14px; }
+.hist-action { font-size: 13px; color: var(--muted); }
+.hist-preview {
+  margin: 0; font-size: 14px; color: var(--ink);
+  overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+}
+.hist-item .btn { grid-column: 2; grid-row: 2; align-self: center; }
+.hist-empty { margin: 0; }
 
 /* ───── «+ Добавить» на всю ширину внизу раздела ───── */
 .add-window {
@@ -465,9 +614,9 @@ dialog::backdrop { background: #1c2a27a6; }
 .add-window:focus-visible { outline-offset: 2px; }
 
 /* ───── «Добавить раздел» наверху вкладки и «+ Добавить новый тариф»:
-       на всю ширину колонки, как «+ Добавить» в разделах и карточки (912px) ───── */
-.add-section-bar, .add-tariff-bar { display: grid; gap: 12px; max-width: 912px; }
-.add-section-form { width: 100%; padding: 18px; display: grid; gap: 12px; max-width: 912px; }
+       на всю ширину страницы (1200px), как «+ Добавить» в разделах и карточки ───── */
+.add-section-bar, .add-tariff-bar { display: grid; gap: 12px; }
+.add-section-form { width: 100%; padding: 18px; display: grid; gap: 12px; }
 .add-section-form h2 { font-size: 18px; color: var(--brand-dark); }
 .as-grid { display: grid; grid-template-columns: minmax(0, 1fr) 200px 220px; gap: 12px; }
 
@@ -493,17 +642,25 @@ dialog::backdrop { background: #1c2a27a6; }
 .gl-chip:hover { border-color: #c9c2b2; background: #faf8f3; }
 .gl-chip.has-terms { background: var(--mint); color: var(--mint-ink); border-color: transparent; }
 .gl-chip.is-open { background: var(--brand); color: #fff; border-color: var(--brand); }
-.gl-letter { font-size: 15px; line-height: 1; }
+.gl-letter { font-family: var(--font-accent); font-size: 15px; font-weight: 700; line-height: 1; } /* буквы глоссария — акцентным шрифтом, как на сайте */
 .gl-count { font-size: 10px; font-weight: 600; line-height: 1; opacity: .8; }
 .gl-editor { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: #faf8f3; }
 .gl-editor:empty { display: none; } /* пока буква не выбрана, лишней рамки нет */
 .gl-editor h3 { margin: 0; font-size: 15px; color: var(--brand-dark); }
+/* крестик закрытия редактора — круглая иконка справа в шапке, как «глаз» и «карандаш» у разделов */
+.gl-close { flex: none; }
 .gl-rows { display: grid; gap: 10px; }
 .gl-row { display: grid; grid-template-columns: minmax(150px, 260px) 1fr auto; gap: 8px; align-items: start; }
-.gl-row textarea { min-height: 66px; }
+/* описание термина — автовысота по содержимому: высоту задаёт AutoTextarea,
+   прокрутка внутри поля и «пустые» две строки не нужны */
+.gl-row textarea { resize: none; overflow: hidden; min-height: 40px; }
+/* кнопка удаления — во всю высоту строки: когда описание выросло, кнопка тянется вместе с ним */
+.gl-row .btn-icon { align-self: stretch; height: auto; width: 38px; }
 
 /* ───── Тарифы: текст раздела, фото и карточки ───── */
 .tg-wrap { display: grid; gap: 14px; }
+/* контейнер карточек тарифов: перетаскивание ищет карточки в нём */
+.tg-cards { display: grid; gap: 14px; }
 /* надпись «Тарифы» перед карточками */
 .tg-title { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
 .tg-title h2 { font-size: 18px; color: var(--brand-dark); }
@@ -528,18 +685,65 @@ dialog::backdrop { background: #1c2a27a6; }
 .tg-eye.is-off:hover { color: var(--mint-ink); }
 .tg-tariff.is-hidden { opacity: .55; }
 .tg-confirm { margin: 0; }
-.tg-photo-box { display: grid; gap: 10px; justify-items: start; padding: 12px; border: 1px dashed #c9c2b2; border-radius: 12px; background: #faf8f3; }
-.tg-photo { max-width: 100%; max-height: 180px; border: 1px solid var(--line); border-radius: 10px; object-fit: cover; }
-.tg-photo:not([src]) { display: none; }
-.tg-photo-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .tg-file { display: none; }
 
-/* ───── Блок перед «Родителям» ───── */
-.intro-card { padding: 18px; display: grid; gap: 12px; max-width: 912px; }
+/* ───── Приветственный блок: карточка как у остальных блоков-разделов ─────
+   Единая рамка, отступы и сетка — как у окон, тарифов и политики; внутри: вступление, две колонки текста
+   и четыре карточки картинок (перетаскивание файла на карточку или выбор кнопкой).
+   Сырой file-input («Обзор») спрятан — файл выбирает стилизованная кнопка. */
+.intro-card { padding: 18px; display: grid; gap: 12px; }
+.btn > input[type="file"] { display: none !important; } /* сырой выбор файла не рвёт вёрстку */
 .in-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
 
+/* Элементы сеток по умолчанию не уже своего содержимого: длинная панель инструментов редактора раздвигала карточки и всю
+   страницу шире экрана телефона. min-width: 0 позволяет им сжиматься (панель инструментов при этом прокручивается вбок) */
+#tab-content > *, #tab-privacy > *, .intro-card > *, .privacy-card > *, .field, .rte, .imgdrop, .imgdrop-grid, .pr-row, .pr-row > *, .in-grid > * { min-width: 0; }
+
+/* ───── Карточка картинки с перетаскиванием файла ───── */
+.imgdrop-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); gap: 12px; }
+.imgdrop-grid.imgdrop-one { grid-template-columns: minmax(0, 360px); }
+.imgdrop {
+  position: relative;
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 12px;
+  border: 2px dashed #cfc8b8;
+  border-radius: 14px;
+  background: #faf8f3;
+  transition: border-color .15s, background-color .15s;
+}
+.imgdrop.is-over { border-color: var(--brand); background: var(--mint); }
+.imgdrop-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; color: var(--ink); font-size: 14px; line-height: 1.25; }
+.imgdrop-tag { flex: none; padding: 2px 9px; border-radius: 999px; background: #efeadf; color: var(--muted); font-size: 12px; font-weight: 700; white-space: nowrap; }
+.imgdrop-tag.is-custom { background: var(--mint); color: var(--mint-ink); }
+/* превью одной формы у всех карточек: картинка показана целиком (contain), без обрезки и растяжения */
+.imgdrop-preview { position: relative; aspect-ratio: 4 / 3; border-radius: 10px; background: #efeadf; overflow: hidden; }
+.imgdrop-preview img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.imgdrop-veil {
+  position: absolute; inset: 0;
+  display: grid; place-items: center;
+  padding: 12px;
+  background: color-mix(in srgb, var(--brand) 82%, transparent);
+  color: #fff; font-weight: 700; text-align: center; font-size: 14px;
+  opacity: 0; pointer-events: none;
+  transition: opacity .15s;
+}
+.imgdrop.is-over .imgdrop-veil, .imgdrop.is-busy .imgdrop-veil { opacity: 1; }
+.imgdrop-hint { margin: 0; }
+.imgdrop-size { color: var(--ink); }
+.imgdrop-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: auto; } /* кнопки прижаты к низу: в соседних карточках они на одной высоте */
+.imgdrop-actions .btn-file { flex: 1 1 auto; }
+.imgdrop-drop { margin: 0; font-size: 12px; text-align: center; }
+@media (hover: none) { .imgdrop-drop { display: none; } } /* на сенсорных экранах файл не перетащить — подсказка не нужна */
+.imgdrop .error { font-size: 13px; }
+
+/* граница ошибок: вместо пустого экрана — сообщение и кнопка */
+.boundary { max-width: 520px; margin: 12vh auto; padding: 28px; display: grid; gap: 12px; justify-items: start; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 8px 26px #1c2a2714; }
+.boundary h2 { font-size: 22px; color: var(--brand-dark); }
+.boundary p { margin: 0; }
+.boundary-detail { font-size: 13px; overflow-wrap: anywhere; }
+
 /* ───── Политика обработки персональных данных ───── */
-.privacy-card { padding: 18px; display: grid; gap: 12px; max-width: 912px; }
+.privacy-card { padding: 18px; display: grid; gap: 12px; }
 .privacy-card .cc-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .privacy-card .cc-head .btn { margin-left: auto; }
 .pr-rows { display: grid; gap: 12px; }
@@ -565,9 +769,10 @@ dialog::backdrop { background: #1c2a27a6; }
   .as-grid, .tg-grid, .in-grid { grid-template-columns: 1fr; }
   .gl-row { grid-template-columns: 1fr; }
   .gl-row .btn { justify-self: start; }
+  .gl-row .btn-icon { justify-self: start; height: 30px; width: 32px; align-self: auto; }
   .pr-row-head { flex-wrap: wrap; }
   .add-section-bar { justify-items: stretch; }
-  #tab-content { gap: 20px; }
+  #tab-content, #tab-privacy { gap: 20px; }
   /* тулбар мини-редактора не переносится, но на узком экране можно докрутить вбок */
   .rte-bar { overflow-x: auto; padding-bottom: 2px; }
 

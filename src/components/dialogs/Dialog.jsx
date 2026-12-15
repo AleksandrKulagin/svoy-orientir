@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import FolderWindow from './FolderWindow.jsx'
 import VideoPlayer, { fmt } from './VideoPlayer.jsx'
-import { SECTIONS, TERMS, VIDEOS, GLOSSARY_COLOR } from './content.js'
-import { renderRich } from './rich.jsx'
+import { SECTIONS, TERMS, VIDEOS, GLOSSARY_COLOR } from '../../content.js'
+import { renderBlocks } from '../../rich.jsx'
 
 const Play = ({ size }) => (
   <svg className="play-ico" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
@@ -138,13 +138,14 @@ export default function Dialog({ data, sections = SECTIONS, terms: glossary = TE
 
   const body = isLetter ? (
     terms.length ? (
-      <dl>{terms.map((t) => <div key={t.term}><dt>{t.term}</dt><dd>{t.text}</dd></div>)}</dl>
+      <dl>{terms.map((t, i) => <div key={`${i}-${t.term}`}><dt>{t.term}</dt><dd>{t.text}</dd></div>)}</dl>
     ) : (
       <p className="soon">Термины на букву «{data.letter}» скоро появятся.</p>
     )
   ) : (
-    // текст окна правится в панели редактором: разметка <b>, <i>, шрифт и цвет видна на сайте
-    section.text.map((p, i) => <p key={i}>{renderRich(p)}</p>)
+    // текст окна правится в панели редактором: разметка <b>, <i>, шрифт и цвет видна на сайте;
+    // строки с маркерами «- », «— », «1. » собираются в списки
+    renderBlocks(section.text)
   )
 
   return (

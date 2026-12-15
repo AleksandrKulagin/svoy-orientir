@@ -4,7 +4,9 @@
 import { findTariff as staticFindTariff } from './tariffs.js'
 import { explainEmail } from '../shared/email.js'
 
-export const LIMITS = { name: 100, comment: 2000 }
+// Лимиты синхронны с формой на сайте (src/components/dialogs/EnrollDialog.jsx):
+// под полем счётчик показывает введённые и оставшиеся символы.
+export const LIMITS = { name: 60, comment: 500, note: 2000 } // note — заметка администратора (поле в панели: maxLength=2000)
 
 const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g // всё управляющее, кроме \t и \n
 const oneLine = (s) => s.normalize('NFC').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim()
@@ -12,8 +14,6 @@ const multiLine = (s) => s.normalize('NFC').replace(/\r\n?/g, '\n').replace(CONT
 
 // Адрес проверяется тем же кодом, что и в форме на сайте (shared/email.js).
 export { isEmail } from '../shared/email.js'
-
-const truthy = (v) => v === true || (typeof v === 'string' && /^(on|true|1|yes|да)$/i.test(v.trim()))
 
 export function validateEnrollment(body, findTariffFn = staticFindTariff) {
   const errors = {}
@@ -39,7 +39,8 @@ export function validateEnrollment(body, findTariffFn = staticFindTariff) {
     }
   }
 
-  if (!truthy(body.consent)) errors.consent = 'Нужно согласие на обработку персональных данных'
+  // согласие на ПДн больше не спрашивается отдельным флажком в форме записи —
+  // отправка формы и есть согласие (см. политику обработки ПДн)
 
   const tariff = findTariffFn(body.tariff)
   if (!tariff) errors.tariff = 'Неизвестный тариф'
@@ -49,9 +50,9 @@ export function validateEnrollment(body, findTariffFn = staticFindTariff) {
   return { ok: true, value: { name, contact, comment, tariff }, clientPrice: Number.isFinite(clientPrice) ? clientPrice : null }
 }
 
-// Заметка администратора: текст до 2000 символов с переносами строк. null — слишком длинная или не текст.
+// Заметка администратора: текст до LIMITS.note (2000) символов с переносами строк. null — слишком длинная или не текст.
 export function cleanNote(value) {
   if (typeof value !== 'string') return null
   const note = multiLine(value)
-  return note.length > LIMITS.comment ? null : note
+  return note.length > LIMITS.note ? null : note
 }

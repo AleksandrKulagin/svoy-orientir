@@ -4247,3 +4247,243 @@ button * {
     padding: 9px 16px;
   }
 }
+/* ───── Окно «Сайт был обновлен» (UpdateNotice) ─────
+   Появляется, когда в панели администратора сохранили правки, пока страница открыта.
+   Фон — тот же заблюренный, что у открытых папок (.overlay::before);
+   кнопка — в стилистике сайта (зелёная, как «Записаться»). */
+.upd-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 400; /* выше окон-диалогов и кнопки «Наверх» */
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(20, 35, 32, .45);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  touch-action: none; /* пока окно открыто, касания не прокручивают страницу под ним */
+}
+
+.upd-card {
+  display: grid;
+  gap: 14px;
+  justify-items: center;
+  text-align: center;
+  width: min(430px, 100%);
+  padding: 30px 26px 26px;
+  background: #fff;
+  border-radius: 22px;
+  box-shadow: 0 24px 60px rgba(28, 42, 39, .35);
+}
+
+.upd-card h3 {
+  margin: 0;
+  font: 700 1.35rem/1.2 var(--font-main);
+  color: var(--ink);
+}
+
+.upd-card p {
+  margin: 0;
+  font: 400 .95rem/1.45 var(--font-main);
+  color: var(--ink);
+}
+
+/* кнопка — как «Записаться»: зелёная, скруглённая, при наведении светлеет */
+.upd-btn {
+  justify-self: center;
+  padding: 12px 26px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--btn);
+  color: #fff;
+  font: 700 1rem var(--font-main);
+  cursor: pointer;
+  transition: filter .15s;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .upd-btn:hover {
+    filter: brightness(1.12);
+  }
+}
+
+.upd-btn:focus-visible {
+  outline: 3px solid var(--btn);
+  outline-offset: 3px;
+}
+
+/* ───── Счётчик символов «введено/всего» внутри поля формы записи ─────
+   Лежит поверх правого края поля: у строки — по центру высоты, у комментария —
+   в правом нижнем углу; ввод ограничен атрибутом maxLength. */
+.field-wrap {
+  position: relative;
+  display: block;
+}
+/* поле занимает всю ширину, как раньше прямым потомком label-сетки;
+   справа — место под счётчик, чтобы текст не наезжал */
+.form .field-wrap input:not([type="checkbox"]):not([type="radio"]),
+.form .field-wrap textarea {
+  width: 100%;
+  padding-right: 60px;
+}
+
+.char-count {
+  position: absolute;
+  right: 14px;
+  pointer-events: none;
+  font: 600 .78rem/1 var(--font-main);
+  color: rgba(52, 58, 54, .55);
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* в однострочном поле счётчик — по центру высоты */
+.field-wrap input + .char-count {
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+/* в комментарии — в правом нижнем углу */
+.field-wrap textarea + .char-count {
+  bottom: 11px;
+}
+
+/* поле в фокусе — счётчик заметнее */
+.field-wrap:has(input:focus, textarea:focus) .char-count {
+  color: var(--mint-ink);
+}
+
+/* место под счётчик заканчивается — предупреждаем цветом */
+.char-count.is-full {
+  color: #a03c3c;
+}
+
+/* ───── Страница «Политика обработки персональных данных» (/privacy) ─────
+   Отдельного HTML-файла больше нет: страница рисует сам сайт из данных панели
+   (GET /api/content). Оформление — как у всего сайта: фон, шрифты, скругления,
+   мятная «пилюля» возврата и белая карточка с текстом. */
+.privacy-page {
+  max-width: 800px;
+  margin: 0 auto;
+  padding: 48px 20px 80px;
+}
+.privacy-page .pp-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 28px;
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: var(--mint);
+  color: var(--mint-ink);
+  font-weight: 600;
+  font-size: .92rem;
+  text-decoration: none;
+  transition: filter .15s;
+}
+.privacy-page .pp-back:hover { filter: brightness(.97); }
+.privacy-page .pp-back:focus-visible { outline: 2px solid var(--f-back); outline-offset: 3px; }
+.privacy-page h1 {
+  font-family: var(--font-accent);
+  font-size: clamp(1.6rem, 4.5vw, 2.3rem);
+  line-height: 1.25;
+  margin: 0 0 6px;
+  color: var(--f-back);
+}
+.privacy-page .pp-updated { margin: 0 0 28px; font-size: .85rem; color: #8a938f; }
+.privacy-page .pp-card {
+  background: #fff;
+  border-radius: 24px;
+  padding: 28px 24px;
+  margin-top: 12px;
+}
+.privacy-page h2 {
+  font-size: 1.12rem;
+  margin: 30px 0 10px;
+  color: var(--f-back);
+}
+.privacy-page section:first-child h2 { margin-top: 0; }
+.privacy-page p, .privacy-page li { margin: 0 0 10px; }
+.privacy-page ul { margin: 0 0 12px; padding-left: 22px; }
+.privacy-page a { color: var(--mint-ink); }
+.privacy-page .pp-foot {
+  max-width: 800px;
+  margin: 40px auto 0;
+  padding: 18px 0 26px;
+  border-top: 1px solid rgba(38, 70, 65, .16);
+  font-size: .85rem;
+  color: #8a938f;
+}
+@media (max-width: 560px) {
+  .privacy-page { padding: 28px 14px 56px; }
+  .privacy-page .pp-card { padding: 20px 16px; }
+}
+
+/* ───── Списки из редактора панели: точки, тире, цифры ─────
+   Маркер рисуем сами (list-style выключен), чтобы он совпадал с шрифтом и цветом текста.
+   Правила стоят в конце файла: они должны перекрыть общие стили ul/li текстовых блоков. */
+ul.rl,
+ol.rl {
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+
+.rl > li {
+  position: relative;
+  margin: 0;
+  padding-left: 24px;
+}
+
+.rl > li::before {
+  position: absolute;
+  top: 0;
+  font-weight: 700;
+}
+
+/* точка — кружок, нарисованный CSS: глиф «•» в шрифте сайта мелкий и разный в разных шрифтах */
+.rl.rl-dot > li::before {
+  content: "";
+  left: 8px;
+  top: .6em;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.rl.rl-dash > li::before {
+  content: "—";
+  left: 2px;
+}
+
+.rl.rl-num > li {
+  counter-increment: rl;
+  padding-left: 26px;
+}
+
+.rl.rl-num > li::before {
+  content: counter(rl) ".";
+  left: 0;
+  min-width: 20px;
+  text-align: right;
+}
+
+/* в тексте раздела «Тарифы» интервалы между пунктами — как были у прежнего списка */
+.ti-text .rl:last-child {
+  margin-bottom: 0;
+}
+
+@media (min-width: 761px) {
+  .ti-text ul.rl,
+  .ti-text ol.rl {
+    gap: 0;
+    margin: 0 0 20px;
+  }
+
+  .ti-text .rl:last-child {
+    margin-bottom: 0;
+  }
+}

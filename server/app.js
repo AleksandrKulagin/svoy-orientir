@@ -2,8 +2,10 @@
 //
 //   POST /api/enroll                      приём заявки с формы «Записаться» (то, что шлёт src/api.js)
 //   GET  /api/health                      проверка «сервер жив» (для хостинга/мониторинга)
-//   GET  /api/content                     тексты окон, разделы, термины, тарифы и вступление для сайта
-//   GET  /privacy.html                    страница политики ПДн — текст правится в панели
+//   GET  /api/content                     тексты окон, разделы, термины, тарифы, вступление, политика ПДн
+//                                         и метка updatedAt — по ней сайт показывает окно «Сайт был обновлен»
+//   GET  /privacy.html → /privacy          старый адрес политики ПДн теперь редиректит на страницу сайта
+//                                         (/privacy рисует сам сайт из данных панели — без HTML-файла)
 //   GET  /api/media/:файл                 картинки, загруженные в панели (например, фото в «Тарифах»)
 //   /admin                                админ-панель в браузере (вход по логину и паролю из .env)
 //   POST /api/admin/login | logout        вход и выход (cookie-сессия); GET /api/admin/session — кто я
@@ -25,19 +27,22 @@
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { createStore } from './store.js'
 import { createLimiter } from './ratelimit.js'
 import { createNotifier } from './notify.js'
 import { createStatic } from './static.js'
 import { createSessions } from './sessions.js'
 import { STATUSES, isStatus } from './statuses.js'
-import { validateEnrollment, cleanNote } from './validate.js'
+import { validateEnrollment, cleanNote, LIMITS } from './validate.js'
 import { createContentStore } from './content.js'
-import { renderPrivacyHTML } from './privacy.js'
 
 class HttpError extends Error {
   constructor(status, code, message) { super(message || code); this.status = status; this.code = code }
+}
+
+// Адрес с битым %-экранированием (например, «/api/admin/x%») — ошибка клиента (400), а не сбой сервера (500)
+function decodePath(pathname) {
+  try { return decodeURIComponent(pathname) } catch { throw new HttpError(400, 'bad_request', 'Некорректный адрес') }
 }
 
 const sha = (s) => crypto.createHash('sha256').update(String(s)).digest()
@@ -50,11 +55,23 @@ export function csvCell(value) {
   return /[";\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }
 
-export function toCsv(items, timeZone) {
+// Ширина колонок «Тариф» и «Имя» в выгрузке — по самому длинному тарифу списка:
+// ячейки дополняются пробелами до одной ширины, поэтому столбец в Excel/блокноте
+// ровно под максимальный тариф и не «пляшет» от строки к строке.
+function columnWidth(items, tariffs) {
+  const titles = [...(Array.isArray(tariffs) ? tariffs : []), ...items.map((a) => a.tariff?.title)]
+    .filter((t) => typeof t === 'string')
+  return titles.reduce((w, t) => Math.max(w, t.length), 1)
+}
+
+export function toCsv(items, timeZone, tariffs = []) {
   const fmt = new Intl.DateTimeFormat('sv-SE', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })
-  const rows = [['№', 'Дата', 'Тариф', 'Цена, ₽', 'Имя', 'Контакт', 'Комментарий', 'Статус', 'Заметка', 'Согласие на ПДн']]
+  // согласия на ПДн в выгрузке больше нет: из формы записи убрали, в CSV столбец не нужен
+  const pad = (value, width) => String(value ?? '').padEnd(width)
+  const w = columnWidth(items, tariffs)
+  const rows = [['№', 'Дата', 'Тариф', 'Цена, ₽', 'Имя', 'Контакт', 'Комментарий', 'Статус', 'Заметка']]
   for (const a of items) {
-    rows.push([a.id, fmt.format(new Date(a.createdAt)), a.tariff?.title, a.price, a.name, a.contact, a.comment, STATUSES[a.status] || a.status || '', a.note, a.consent ? 'да' : 'нет'])
+    rows.push([a.id, fmt.format(new Date(a.createdAt)), pad(a.tariff?.title, w), a.price, pad(a.name, w), a.contact, a.comment, STATUSES[a.status] || a.status || '', a.note])
   }
   // BOM + «;» + CRLF — так русский Excel открывает файл сразу правильно, без мастера импорта
   return '\uFEFF' + rows.map((r) => r.map(csvCell).join(';')).join('\r\n') + '\r\n'
@@ -69,7 +86,7 @@ export function createApp(config, { fetchImpl } = {}) {
 
   const log = (level, msg) => { if (!config.silent) console[level === 'error' ? 'error' : level === 'warn' ? 'warn' : 'log'](`${new Date().toISOString()} [${level}] ${msg}`) }
   const store = createStore(config.dataDir)
-  const content = createContentStore(config.dataDir)
+  const content = createContentStore(config.dataDir, { log })
   // hex цветов палитры: панель красит чипы тарифов в таблице заявок цветом тарифа
   const HEX_OF_COLOR = Object.fromEntries(content.palette().map((p) => [p.key, p.hex]))
   const notifier = createNotifier(config, { log, fetchImpl })
@@ -147,7 +164,9 @@ export function createApp(config, { fetchImpl } = {}) {
   // ───────── админ-панель ─────────
   const SESSION_COOKIE = 'so_admin'
   const sessions = createSessions({ ttlMs: config.adminSessionMs })
-  const adminDir = fileURLToPath(new URL('./admin', import.meta.url))
+  // панель — часть сборки Vite (второй вход admin/index.html): исходники в admin/, сборка в dist/admin
+  const adminDir = path.join(config.distDir, 'admin')
+  const adminIndex = path.join(adminDir, 'index.html')
   const serveAdminFiles = createStatic(adminDir, { cacheControl: 'no-cache' })
 
   const cookiesOf = (req) => Object.fromEntries(String(req.headers.cookie || '').split(';').map((p) => { const i = p.indexOf('='); return i < 0 ? [] : [p.slice(0, i).trim(), p.slice(i + 1).trim()] }).filter((p) => p.length))
@@ -253,12 +272,22 @@ export function createApp(config, { fetchImpl } = {}) {
     res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
     res.setHeader('Referrer-Policy', 'no-referrer')
     res.setHeader('X-Robots-Tag', 'noindex, nofollow')
+    // панель собирается Vite вместе с сайтом: если сборки ещё нет — подскажем, что сделать
+    if (!fs.existsSync(adminIndex)) {
+      return send(res, 503, [
+        'Админ-панель ещё не собрана: её собирает Vite вместе с сайтом.',
+        '',
+        'Что сделать: выполните «npm run build» и перезапустите сервер (npm start).',
+        'Исходники панели лежат в папке admin/ проекта.',
+      ].join('\n'))
+    }
     const rest = pathname.slice('/admin'.length)
     return serveAdminFiles(req, res, rest === '' ? '/' : rest)
   }
 
   async function admin(req, res, pathname, url) {
     if (!config.adminPassword) throw new HttpError(404, 'not_found') // админка выключена, пока не задан пароль
+    const decodedPath = decodePath(pathname)
 
     if (pathname === '/api/admin/login') return login(req, res)
 
@@ -291,7 +320,7 @@ export function createApp(config, { fetchImpl } = {}) {
       if (pathname.endsWith('.csv')) {
         const { items } = await store.list({ limit: Infinity, ...filters })
         const stamp = new Date().toISOString().slice(0, 10)
-        return send(res, 200, toCsv(items, config.timeZone), { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="applications-${stamp}.csv"` })
+        return send(res, 200, toCsv(items, config.timeZone, content.listTariffs()), { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="applications-${stamp}.csv"` })
       }
       const limit = Math.min(Math.max(Number.parseInt(url.searchParams.get('limit'), 10) || 100, 1), 1000)
       const offset = Math.max(Number.parseInt(url.searchParams.get('offset'), 10) || 0, 0)
@@ -310,7 +339,7 @@ export function createApp(config, { fetchImpl } = {}) {
           if (body.status !== undefined) { if (isStatus(body.status)) set.status = body.status; else errors.status = 'Неизвестный статус' }
           if (body.note !== undefined) {
             const note = cleanNote(body.note)
-            if (note === null) errors.note = 'Заметка слишком длинная (не больше 2000 символов)'
+            if (note === null) errors.note = `Заметка слишком длинная (не больше ${LIMITS.note} символов)`
             else set.note = note
           }
         }
@@ -372,7 +401,7 @@ export function createApp(config, { fetchImpl } = {}) {
     }
 
     // ───────── глоссарий, тарифы, вступление, политика и картинки ─────────
-    const termsOne = /^\/api\/admin\/terms\/(.{1,3})$/.exec(decodeURIComponent(pathname))
+    const termsOne = /^\/api\/admin\/terms\/(.{1,3})$/.exec(decodedPath)
     if (termsOne) {
       if (req.method !== 'PUT') throw new HttpError(405, 'method_not_allowed')
       if (!authorize(req, res, { write: true })) return
@@ -437,7 +466,7 @@ export function createApp(config, { fetchImpl } = {}) {
       if (!authorize(req, res, { write: true })) return
       const r = await content.updateIntro(await readJson(req))
       if (!r.ok) return send(res, 400, { ok: false, error: 'validation', fields: r.errors })
-      log('log', 'изменён блок перед «Родителям»')
+      log('log', 'изменён приветственный блок')
       return send(res, 200, { ok: true, intro: r.intro })
     }
 
@@ -457,6 +486,44 @@ export function createApp(config, { fetchImpl } = {}) {
       if (!r.ok) return send(res, 400, { ok: false, error: 'validation', fields: r.errors })
       log('log', 'изменён порядок окон-разделов на сайте')
       return send(res, 200, { ok: true })
+    }
+
+    if (pathname === '/api/admin/tariffs-order') {
+      if (req.method !== 'PUT') throw new HttpError(405, 'method_not_allowed')
+      if (!authorize(req, res, { write: true })) return
+      const r = await content.reorderTariffs(await readJson(req))
+      if (!r.ok) return send(res, 400, { ok: false, error: 'validation', fields: r.errors })
+      log('log', 'изменён порядок тарифов')
+      return send(res, 200, { ok: true })
+    }
+
+    // ───────── история изменений блоков: просмотр, версия, оригинал ─────────
+    const historyRestore = /^\/api\/admin\/history\/([^/]+)\/restore-original$/.exec(decodedPath)
+    if (historyRestore) {
+      if (req.method !== 'POST') throw new HttpError(405, 'method_not_allowed')
+      if (!authorize(req, res, { write: true })) return
+      const r = await content.restoreOriginal(historyRestore[1])
+      if (!r.ok) return send(res, 400, { ok: false, error: 'validation', fields: r.errors })
+      log('log', `блок возвращён к оригиналу (${historyRestore[1]})`)
+      return send(res, 200, { ok: true })
+    }
+    const historyOne = /^\/api\/admin\/history\/([^/]+)\/restore$/.exec(decodedPath)
+    if (historyOne) {
+      if (req.method !== 'POST') throw new HttpError(405, 'method_not_allowed')
+      if (!authorize(req, res, { write: true })) return
+      const body = await readJson(req)
+      const r = await content.restoreVersion(historyOne[1], Number(body?.ts))
+      if (!r.ok) return send(res, 400, { ok: false, error: 'validation', fields: r.errors })
+      log('log', `блок восстановлен из истории (${historyOne[1]}, ${new Date(Number(body?.ts)).toLocaleString('ru-RU')})`)
+      return send(res, 200, { ok: true })
+    }
+    const historyView = /^\/api\/admin\/history\/([^/]+)$/.exec(decodedPath)
+    if (historyView) {
+      if (req.method !== 'GET') throw new HttpError(405, 'method_not_allowed')
+      if (!authorize(req, res, { write: false })) return
+      const r = content.historyOf(historyView[1])
+      if (!r.ok) return send(res, 400, { ok: false, error: 'validation', fields: r.errors })
+      return send(res, 200, { ok: true, key: r.key, versions: r.versions })
     }
 
     // ───────── разделы страницы: порядок, названия, скрытие, удаление и восстановление ─────────
@@ -525,6 +592,8 @@ export function createApp(config, { fetchImpl } = {}) {
         sections: content.publicAll(), pages: content.publicPages(),
         terms: content.publicTerms(), tariffs: content.publicTariffs(),
         tariffIntro: content.publicTariffIntro(), intro: content.publicIntro(),
+        privacy: content.privacyDoc(), // политика ПДн: страница /privacy рисуется из этих данных
+        updatedAt: content.updatedAt(), // меняется при каждой правке в панели — сайт показывает окно «Сайт был обновлен»
       }, corsHeaders(req))
     }
     if (pathname === '/api/media') {
@@ -538,7 +607,7 @@ export function createApp(config, { fetchImpl } = {}) {
       const etag = `W/"${found.size.toString(16)}-${Math.floor(found.mtimeMs).toString(16)}"`
       if (req.headers['if-none-match'] === etag) return res.writeHead(304, { ETag: etag }).end()
       const buf = fs.readFileSync(found.file)
-      res.writeHead(200, { 'Content-Type': found.type, 'Content-Length': found.size, 'Cache-Control': 'no-cache', ETag: etag })
+      res.writeHead(200, { 'Content-Type': found.type, 'Content-Length': buf.length, 'Cache-Control': 'no-cache', ETag: etag })
       return req.method === 'HEAD' ? res.end() : res.end(buf)
     }
     if (pathname === '/api/enroll') {
@@ -562,13 +631,11 @@ export function createApp(config, { fetchImpl } = {}) {
       const pathname = url.pathname
       if (pathname === '/api' || pathname.startsWith('/api/')) return await api(req, res, pathname, url)
       if (pathname === '/admin' || pathname.startsWith('/admin/')) return await adminPage(req, res, pathname)
-      // страница политики: текст правится в панели, поэтому отдаём её из хранилища,
-      // а не из собранной папки (без сервера сайт отдаёт статичный public/privacy.html)
+      // старый адрес страницы политики: HTML-файла больше нет — политика теперь
+      // обычная страница сайта /privacy, текст приходит в неё из /api/content
       if (pathname === '/privacy.html' && (req.method === 'GET' || req.method === 'HEAD')) {
-        const html = renderPrivacyHTML(content.privacyDoc())
-        const buf = Buffer.from(html)
-        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': buf.length, 'Cache-Control': 'no-cache', 'X-Robots-Tag': 'noindex' })
-        return req.method === 'HEAD' ? res.end() : res.end(buf)
+        res.writeHead(301, { Location: '/privacy', 'Cache-Control': 'no-cache' })
+        return res.end()
       }
       if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'method_not_allowed')
       return await serveStatic(req, res, pathname)
@@ -584,5 +651,6 @@ export function createApp(config, { fetchImpl } = {}) {
     }
   }
 
-  return { handler, store, content, channels: notifier.channels, stop: () => { enrollLimiter.stop(); authLimiter.stop(); sessions.stop() } }
+  return { handler, store, content, channels: notifier.channels, // stop останавливает таймеры и возвращает промис: когда он выполнен, все записи (в том числе история изменений) уже на диске
+    stop: () => { enrollLimiter.stop(); authLimiter.stop(); sessions.stop(); return content.flush() } }
 }

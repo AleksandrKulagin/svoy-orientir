@@ -1,11 +1,12 @@
-// Отправка заявки. Адрес обработчика задайте в файле .env:  VITE_ENROLL_URL=https://ваш-адрес
+// Отправка заявки. По умолчанию — на тот же сервер, что отдаёт сайт (/api/enroll). Если форма шлёт на отдельный сервер,
+// задайте в файле .env перед сборкой:  VITE_ENROLL_URL=https://ваш-адрес
+// Раньше при незаданном адресе заявка молча «уходила в консоль», а посетитель видел «Спасибо» — заявка терялась.
+// Теперь при недоступном сервере посетитель увидит ошибку и сможет повторить.
 // При ошибке бросает Error с полями status (код ответа) и, если сервер нашёл неверные поля, fields: { поле: сообщение }.
+const ENROLL_URL = import.meta.env.VITE_ENROLL_URL || '/api/enroll'
+
 export async function sendEnrollment(data) {
-  const url = import.meta.env.VITE_ENROLL_URL
-  if (!url) {
-    console.info('VITE_ENROLL_URL не задан, заявка никуда не отправлена:', data)
-    return
-  }
+  const url = ENROLL_URL
   const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
   if (!res.ok) {
     let body = null

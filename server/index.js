@@ -46,8 +46,8 @@ fs.watchFile(envFile, { interval: 2000 }, (now, before) => {
 
 function shutdown(signal) {
   console.log(`\n${signal}: останавливаю сервер…`)
-  app.stop()
-  server.close(() => process.exit(0))
+  const saved = app.stop() // дописываем на диск то, что ещё пишется (история изменений), и только потом выходим
+  server.close(() => saved.finally(() => process.exit(0)))
   server.closeIdleConnections?.()
   setTimeout(() => process.exit(0), 5000).unref() // долгие загрузки видео не держат остановку дольше 5 секунд
 }
