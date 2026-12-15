@@ -14,7 +14,8 @@
 //   PUT /api/admin/pages                  порядок разделов страницы (перетаскивание в панели)
 //   PUT | DELETE /api/admin/pages/:key    переименование, скрытие и цвет / удаление раздела; POST …/:key/restore — восстановить
 //   PUT /api/admin/terms/:буква          термины глоссария по букве
-//   PUT /api/admin/tariffs/:ключ         карточка тарифа: название, цена, описание, пункты, плашка
+//   PUT | DELETE /api/admin/tariffs/:ключ  правка карточки тарифа (в т.ч. hidden) / удаление
+//   POST /api/admin/tariffs                добавление нового тарифа
 //   PUT /api/admin/tariff-intro          текст и картинка в разделе «Тарифы» до карточек
 //   POST /api/admin/media                 загрузка картинки (base64 data-URL)
 //   PUT /api/admin/intro                  блок перед «Родителям»: вступление и текст с фотографиями
@@ -69,6 +70,8 @@ export function createApp(config, { fetchImpl } = {}) {
   const log = (level, msg) => { if (!config.silent) console[level === 'error' ? 'error' : level === 'warn' ? 'warn' : 'log'](`${new Date().toISOString()} [${level}] ${msg}`) }
   const store = createStore(config.dataDir)
   const content = createContentStore(config.dataDir)
+  // hex цветов палитры: панель красит чипы тарифов в таблице заявок цветом тарифа
+  const HEX_OF_COLOR = Object.fromEntries(content.palette().map((p) => [p.key, p.hex]))
   const notifier = createNotifier(config, { log, fetchImpl })
   const serveStatic = createStatic(config.distDir)
   const enrollLimiter = createLimiter(config.enrollLimit)
@@ -200,8 +203,9 @@ export function createApp(config, { fetchImpl } = {}) {
     user: s.user,
     csrf: s.csrf,
     statuses: Object.entries(STATUSES).map(([key, label]) => ({ key, label })),
-    // тарифы — из хранилища контента: панель могла переименовать или поменять цены
-    tariffs: content.listTariffs().map((t) => ({ key: t.key, title: t.title, price: t.price })),
+    // тарифы — из хранилища контента: панель могла переименовать или поменять цены.
+    // hex нужен панели, чтобы покрасить чип тарифа в таблице заявок его цветом
+    tariffs: content.listTariffs().map((t) => ({ key: t.key, title: t.title, price: t.price, color: t.color, hex: HEX_OF_COLOR[t.color] || '#2d4b46' })),
   })
 
   async function login(req, res) {
@@ -379,15 +383,34 @@ export function createApp(config, { fetchImpl } = {}) {
       return send(res, 200, { ok: true, letter: termsOne[1], terms: r.terms })
     }
 
+    if (pathname === '/api/admin/tariffs') {
+      if (req.method !== 'POST') throw new HttpError(405, 'method_not_allowed')
+      if (!authorize(req, res, { write: true })) return
+      const r = await content.createTariff(await readJson(req))
+      if (!r.ok) return send(res, 400, { ok: false, error: 'validation', fields: r.errors })
+      log('log', `добавлен тариф «${r.tariff.title}» (${r.tariff.key})`)
+      return send(res, 201, { ok: true, tariff: r.tariff })
+    }
+
     const tariffOne = /^\/api\/admin\/tariffs\/([a-z][a-z0-9-]{1,40})$/.exec(pathname)
     if (tariffOne) {
-      if (req.method !== 'PUT') throw new HttpError(405, 'method_not_allowed')
-      if (!authorize(req, res, { write: true })) return
-      const r = await content.updateTariff(tariffOne[1], await readJson(req))
-      if (r.notFound) throw new HttpError(404, 'not_found', 'Такого тарифа нет')
-      if (!r.ok) return send(res, 400, { ok: false, error: 'validation', fields: r.errors })
-      log('log', `изменён тариф «${r.tariff.title}» (${r.tariff.key})`)
-      return send(res, 200, { ok: true, tariff: r.tariff })
+      if (req.method === 'PUT') {
+        if (!authorize(req, res, { write: true })) return
+        const r = await content.updateTariff(tariffOne[1], await readJson(req))
+        if (r.notFound) throw new HttpError(404, 'not_found', 'Такого тарифа нет')
+        if (!r.ok) return send(res, 400, { ok: false, error: 'validation', fields: r.errors })
+        log('log', `изменён тариф «${r.tariff.title}» (${r.tariff.key})`)
+        return send(res, 200, { ok: true, tariff: r.tariff })
+      }
+      if (req.method === 'DELETE') {
+        if (!authorize(req, res, { write: true })) return
+        const r = await content.removeTariff(tariffOne[1])
+        if (r.notFound) throw new HttpError(404, 'not_found', 'Такого тарифа нет')
+        if (!r.ok) return send(res, 400, { ok: false, error: 'validation', fields: r.errors })
+        log('log', `удалён тариф (${tariffOne[1]})`)
+        return send(res, 200, { ok: true })
+      }
+      throw new HttpError(405, 'method_not_allowed')
     }
 
     if (pathname === '/api/admin/tariff-intro') {
@@ -425,6 +448,15 @@ export function createApp(config, { fetchImpl } = {}) {
       if (!r.ok) return send(res, 400, { ok: false, error: 'validation', fields: r.errors })
       log('log', 'изменена политика обработки персональных данных')
       return send(res, 200, { ok: true, privacy: r.privacy })
+    }
+
+    if (pathname === '/api/admin/sections-order') {
+      if (req.method !== 'PUT') throw new HttpError(405, 'method_not_allowed')
+      if (!authorize(req, res, { write: true })) return
+      const r = await content.reorderSections(await readJson(req))
+      if (!r.ok) return send(res, 400, { ok: false, error: 'validation', fields: r.errors })
+      log('log', 'изменён порядок окон-разделов на сайте')
+      return send(res, 200, { ok: true })
     }
 
     // ───────── разделы страницы: порядок, названия, скрытие, удаление и восстановление ─────────

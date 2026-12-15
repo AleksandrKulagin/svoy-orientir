@@ -677,14 +677,50 @@ test('тарифы: панель меняет название, цену и пу
   assert.equal((await call(s, me, 'PUT', '/api/admin/tariffs/full', { price: 'много' })).status, 400)
   assert.equal((await call(s, me, 'PUT', '/api/admin/tariffs/full', { price: -1 })).status, 400)
   assert.equal((await call(s, me, 'PUT', '/api/admin/tariffs/gold', { price: 1 })).status, 404)
-  // текст раздела «Тарифы»
-  assert.equal((await call(s, me, 'PUT', '/api/admin/tariff-intro', { text: 'Новый первый абзац.\nВторой.', listTitle: 'В треке:', list: 'Раз\nДва', outro: 'Итог' })).status, 200)
+  // текст раздела «Тарифы» — единый блок: абзацы, «- » — пункты списка
+  assert.equal((await call(s, me, 'PUT', '/api/admin/tariff-intro', { text: 'Новый первый абзац.\nВторой.\n**В треке:**\n- Раз\n- Два\nИтог' })).status, 200)
   pub = await (await fetch(`${s.url}/api/content`)).json()
-  assert.deepEqual(pub.tariffIntro.text, ['Новый первый абзац.', 'Второй.'])
-  assert.deepEqual(pub.tariffIntro.list, ['Раз', 'Два'])
+  assert.deepEqual(pub.tariffIntro.text, ['Новый первый абзац.', 'Второй.', '**В треке:**', '- Раз', '- Два', 'Итог'])
   assert.equal(pub.tariffIntro.photo, null)
   // несуществующее фото принять нельзя
   assert.equal((await call(s, me, 'PUT', '/api/admin/tariff-intro', { photo: '/api/media/tariffs-photo.webp' })).status, 400, 'фото ещё не загружено')
+})
+
+test('тарифы: добавление нового, скрытие (глаз) и удаление; последний тариф не удаляется', async (t) => {
+  const s = await open(); t.after(() => s.close())
+  const me = await loginAs(s)
+  // добавление: ключ создаётся из названия
+  const created = await call(s, me, 'POST', '/api/admin/tariffs', { title: 'Тариф для организаций', price: 2500, color: 'tiger', intro: 'Для групп', items: 'Пункт один\nПункт два' })
+  assert.equal(created.status, 201)
+  const { tariff } = await created.json()
+  assert.match(tariff.key, /^tarif-dlya-organizaciy/)
+  // новый тариф сразу на сайте
+  let pub = await (await fetch(`${s.url}/api/content`)).json()
+  assert.equal(pub.tariffs[tariff.key].price, 2500)
+  assert.equal(pub.tariffs[tariff.key].color, '#1c6b62')
+  // скрытие: с сайта пропадает, в панели остаётся
+  assert.equal((await call(s, me, 'PUT', `/api/admin/tariffs/${tariff.key}`, { hidden: true })).status, 200)
+  pub = await (await fetch(`${s.url}/api/content`)).json()
+  assert.equal(pub.tariffs[tariff.key], undefined, 'скрытый тариф не отдаётся сайту')
+  const list = await (await call(s, me, 'GET', '/api/admin/content')).json()
+  assert.ok(list.tariffs.some((x) => x.key === tariff.key && x.hidden === true), 'панель скрытый тариф видит')
+  // показ обратно
+  assert.equal((await call(s, me, 'PUT', `/api/admin/tariffs/${tariff.key}`, { hidden: false })).status, 200)
+  pub = await (await fetch(`${s.url}/api/content`)).json()
+  assert.notEqual(pub.tariffs[tariff.key], undefined)
+  // явный ключ занят сайтом; пустое название — ошибка
+  assert.equal((await call(s, me, 'POST', '/api/admin/tariffs', { title: 'X', price: 0, color: 'mint', intro: 'Y', items: 'Z', key: 'video' })).status, 400)
+  assert.equal((await call(s, me, 'POST', '/api/admin/tariffs', { title: '', price: 0, color: 'mint', intro: 'Y', items: 'Z' })).status, 400)
+  // удаление: добавленный тариф удаляется, зашитый после этого — нет (должен остаться хотя бы один)
+  assert.equal((await call(s, me, 'DELETE', `/api/admin/tariffs/${tariff.key}`)).status, 200)
+  pub = await (await fetch(`${s.url}/api/content`)).json()
+  assert.equal(pub.tariffs[tariff.key], undefined)
+  for (const key of ['intro', 'full']) assert.equal((await call(s, me, 'DELETE', `/api/admin/tariffs/${key}`)).status, 200)
+  assert.equal((await call(s, me, 'DELETE', '/api/admin/tariffs/supervision')).status, 400, 'последний тариф удалить нельзя')
+  pub = await (await fetch(`${s.url}/api/content`)).json()
+  assert.equal(pub.tariffs.supervision.price, 1299, 'последний тариф остался на месте')
+  // правки переживают перезапуск: скрытый тариф не возвращается
+  assert.equal((await call(s, me, 'PUT', '/api/admin/tariffs/supervision', { hidden: true })).status, 200)
 })
 
 test('картинки: панель загружает фото раздела «Тарифы», сайт его получает; сброс возвращает сборку', async (t) => {
@@ -806,17 +842,14 @@ test('форма входа: «показать пароль» не отправ
   assert.ok(html.indexOf('class="back-btn"') > html.indexOf('id="login"') && html.indexOf('class="back-btn"') < html.indexOf('<h1>'), 'и она самая первая на странице входа')
 })
 
-test('заголовок и описание: «Панель администратора», а не «Заявки»', () => {
+test('заголовок: «Панель администратора» по центру, описание со страницы входа убрано', () => {
   const html = fs.readFileSync(path.join(ROOT, 'server/admin/index.html'), 'utf8')
   const js = fs.readFileSync(path.join(ROOT, 'server/admin/admin.js'), 'utf8')
   assert.match(html, /<title>Панель администратора — Свой ориентир<\/title>/)
   assert.equal([...html.matchAll(/<h1[^>]*>([^<]*)<\/h1>/g)].map((m) => m[1]).join('|'), 'Панель администратора|Панель администратора', 'и на форме входа, и в шапке панели')
   assert.ok(!/<h1[^>]*>\s*Заявки\s*<\/h1>/.test(html), 'прежнего заголовка «Заявки» больше нет')
   assert.match(html, /class="eyebrow">«Свой ориентир»</, 'название проекта осталось плашкой над заголовком')
-  const lead = html.match(/<p class="lead">([^<]+)<\/p>/)?.[1] || ''
-  assert.ok(lead.length > 40 && lead.length < 140, `описание должно быть коротким, но осмысленным (${lead.length} символов)`)
-  assert.ok(/заявк/i.test(lead) && /статус/i.test(lead) && /Excel/.test(lead), 'описание говорит, что здесь можно делать')
-  assert.ok(!/панель управления/i.test(lead), 'старая формулировка убрана')
+  assert.ok(!/<p class="lead">/.test(html), 'описание «Войдите, чтобы…» убрано со страницы входа')
   // названия вкладок в скрипте
   assert.match(js, /document\.title = 'Вход — Панель администратора'/)
   assert.match(js, /Панель администратора — Свой ориентир`/)

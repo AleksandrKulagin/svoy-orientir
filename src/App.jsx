@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import './styles.css'
 import Dialog from './Dialog.jsx'
 import { COLORS, priceText, FOOTER, SECTIONS, PAGES, TERMS } from './content.js'
+import { renderRich } from './rich.jsx'
 import EnrollDialog from './EnrollDialog.jsx'
 import cursor from './assets/cursor.webp'
 import touch from './assets/touch.webp'
@@ -23,7 +24,8 @@ import potencial from './assets/potencial.webp'
 import podruchny from './assets/podruchny.webp'
 import podruchnyMobile from './assets/podruchny-mobile.webp'
 import childHead from './assets/child-head.webp'
-import kidsPhoto from './assets/kids.webp'
+// фото раздела «Тарифы» по умолчанию лежит в public/ (не хэшируется сборкой): панель показывает его же как «текущее»
+const kidsPhoto = `${import.meta.env.BASE_URL}kids.webp`
 
 const LETTERS = 'АБВГДЕЖЗИКЛМНОПРСТУФХЦЧШЩЭЮЯ'.split('')
 // главная страница (учитывает base из Vite)
@@ -42,7 +44,7 @@ const PRIVACY_URL = `${import.meta.env.BASE_URL}privacy.html`
 // папки зашитых окон — у каждой свой рисунок. Окна, добавленные в панели,
 // берут папку цвета своего раздела
 const FOLDER_IMG = { errors: folderCactus, myths: folderCactus, diag: folderToys, cases: folderGreen, micro: folderKid, video: folderVideo }
-const FOLDER_CLS = { micro: 'kid', video: 'vid' }
+const FOLDER_CLS = { diag: 'toys', micro: 'kid', video: 'vid' }
 const FOLDER_BY_COLOR = { [COLORS.cactus]: folderCactus, [COLORS.green]: folderGreen, [COLORS.red]: folderRed, [COLORS.tiger]: folderTiger, '#19786f': folderGreen, '#1c7a6a': folderGreen }
 
 // внешний вид карточек тарифов: рисунок папки и класс — у каждой свой, а название,
@@ -53,21 +55,26 @@ const TARIFF_LOOK = {
   supervision: { img: folderRed, cls: 'supervision', icon: childHead },
 }
 // зашитые карточки тарифов и текст раздела «Тарифы» — зеркальная копия server/content.js;
-// работают без сервера, с сервером — как отправная точка правок из панели
+// работают без сервера, с сервером — как отправная точка правок из панели.
+// Ключи могут быть любыми: панель умеет добавлять и удалять тарифы, зашитым (intro,
+// full, supervision) соответствует свой рисунок папки (TARIFF_LOOK), остальным —
+// папка цвета карточки (FOLDER_BY_COLOR)
 const DEFAULT_TARIFF_CARDS = {
   intro: { title: 'Первый ориентир', color: '#19786f', price: 0, badge: '', intro: 'Для первого знакомства с форматом трека', items: ['Вводный модуль и базовые памятки платформы', 'Одна открытая онлайн-встреча с куратором и родителями', 'Общий чат сезона', 'Переход на тариф «Полный ориентир» в любой момент'] },
   full: { title: 'Полный ориентир', color: COLORS.green, price: 799, badge: 'Методический инструментарий в 🎁', intro: 'Для тех, кому важна поддержка на протяжении всего сезона', items: ['Короткие видеоуроки, записи которых остаются у Вас', 'Шаблоны заявлений, памятки, чек-листы и пошаговые инструкции', 'Онлайн-встречи в малых группах: вопросы и разбор с куратором', 'Индивидуальный разбор Вашего вопроса с экспертом и практическими рекомендациями'] },
   supervision: { title: 'Супервизионный ориентир специалисту', color: COLORS.red, price: 1299, badge: '', intro: 'Формат для специалистов', items: ['Супервизии по схожим темам по запросу (индивидуально-подгрупповая, 40 минут)'] },
 }
 const DEFAULT_TARIFF_INTRO = {
-  text: ['В треке «Свой ориентир» — не просто полезная информация, а поддержка: помощь в повседневных вопросах, готовые решения и уверенность в себе.'],
-  listTitle: 'Что входит в трек:',
-  list: [
-    '**Практические разборы.** Реальные ситуации: разбираем сложные вопросы и ищем решения, применимые уже сегодня.',
-    '**Поддержка и общение.** Пространство, где можно задать вопрос, поделиться переживаниями и быть понятым без осуждения.',
-    '**Полезные материалы.** Памятки, чек-листы и инструкции, к которым можно вернуться в нужный момент.',
+  // единый текст раздела: обычные строки — абзацы, строки с «- » — пункты списка
+  // (панель редактирует всё одним полем; «**жирный**» тоже работает)
+  text: [
+    'В треке «Свой ориентир» — не просто полезная информация, а поддержка: помощь в повседневных вопросах, готовые решения и уверенность в себе.',
+    '**Что входит в трек:**',
+    '- **Практические разборы.** Реальные ситуации: разбираем сложные вопросы и ищем решения, применимые уже сегодня.',
+    '- **Поддержка и общение.** Пространство, где можно задать вопрос, поделиться переживаниями и быть понятым без осуждения.',
+    '- **Полезные материалы.** Памятки, чек-листы и инструкции, к которым можно вернуться в нужный момент.',
+    '**«Свой ориентир» — это выбор поддержки, которая нужна Вам сейчас.** Найдите комфортный формат и время для себя.',
   ],
-  outro: ['**«Свой ориентир» — это выбор поддержки, которая нужна Вам сейчас.** Найдите комфортный формат и время для себя.'],
   photo: null,
 }
 // блок перед «Родителям»: вступление под афишей и текст рядом с фотографиями
@@ -80,9 +87,9 @@ const DEFAULT_INTRO_TEXT = {
   promo: ['С помощью трека Вы найдете инструменты к развитию коммуникативного потенциала с Вашим ребенком. **Довольны будут все!**'],
 }
 
-// «**часть строки**» выделяется на сайте: цветом во вступлении, жирным в «Тарифах»
-const withLead = (line, Tag) => String(line).split('**').map((part, i) =>
-  (i % 2 ? (Tag === 'b' ? <b key={i}>{part}</b> : <span className="lead" key={i}>{part}</span>) : part))
+// текст из панели теперь размечается прямо в редакторе панели: <b>, <i>, шрифт и цвет —
+// renderRich (rich.jsx) превращает разметку в элементы; «**жирный**» из прежних текстов тоже работает
+const withLead = (line, lead = false) => renderRich(line, { lead })
 
 
 // ——— Подсказка «папки кликабельны» ————————————————————————————————————————
@@ -299,8 +306,8 @@ function Tariff({ name, img, color, badge, intro, items, price, onEnroll, icon, 
         <h3 className="t-name">{name}</h3>
       </div>
       <div className="t-body">
-        <p className="t-intro">{intro}</p>
-        <ul className="t-list">{items.map((t) => <li key={t}>{t}</li>)}</ul>
+        <p className="t-intro">{renderRich(intro)}</p>
+        <ul className="t-list">{items.map((t, i) => <li key={i}>{renderRich(t)}</li>)}</ul>
         <div className="t-foot">
           <span className="t-price"><strong>{priceText(price)}</strong></span>
           <button type="button" className="t-btn" aria-haspopup="dialog" onClick={onEnroll}>Записаться</button>
@@ -336,6 +343,7 @@ function Footer({ nav = DEFAULT_NAV }) {
           </p>
           <div className="f-contact-field">
             <a className="f-contact-link" href={`mailto:${FOOTER.email}`}>{FOOTER.emailLabel}</a>
+            {/* соцсети — пока заглушка: впишите адрес сообщества в content.js (FOOTER.socialUrl) */}
             <a className="f-contact-link" href={FOOTER.socialUrl}>{FOOTER.socialLabel}</a>
           </div>
         </div>
@@ -447,25 +455,29 @@ export default function App() {
         }
         if (d?.terms && typeof d.terms === 'object' && !Array.isArray(d.terms)) setTerms({ ...TERMS, ...d.terms })
         if (d?.tariffs && typeof d.tariffs === 'object' && !Array.isArray(d.tariffs)) {
+          // панель умеет добавлять и удалять тарифы: ключи могут быть любыми — берём все,
+          // что похожи на ключ; если сервер прислал хоть один валидный тариф — заменяем список целиком
           const next = {}
-          for (const key of Object.keys(TARIFF_LOOK)) {
-            const t = d.tariffs[key]
-            if (!t) continue
+          for (const [key, t] of Object.entries(d.tariffs)) {
+            if (!/^[a-z][a-z0-9-]{1,39}$/.test(key) || !t || typeof t !== 'object') continue
+            const base = DEFAULT_TARIFF_CARDS[key] || { title: 'Тариф', color: COLORS.green, price: 0, badge: '', intro: '', items: [] }
             next[key] = {
-              title: typeof t.title === 'string' && t.title.trim() ? t.title : DEFAULT_TARIFF_CARDS[key].title,
-              color: typeof t.color === 'string' ? t.color : DEFAULT_TARIFF_CARDS[key].color,
-              price: Number.isFinite(t.price) ? t.price : DEFAULT_TARIFF_CARDS[key].price,
-              intro: typeof t.intro === 'string' ? t.intro : DEFAULT_TARIFF_CARDS[key].intro,
-              items: Array.isArray(t.items) ? t.items : DEFAULT_TARIFF_CARDS[key].items,
+              title: typeof t.title === 'string' && t.title.trim() ? t.title : base.title,
+              color: typeof t.color === 'string' ? t.color : base.color,
+              price: Number.isFinite(t.price) ? t.price : base.price,
+              intro: typeof t.intro === 'string' ? t.intro : base.intro,
+              items: Array.isArray(t.items) && t.items.length ? t.items : base.items,
               badge: typeof t.badge === 'string' ? t.badge : '',
             }
           }
-          setTariffCards({ ...DEFAULT_TARIFF_CARDS, ...next })
+          if (Object.keys(next).length) setTariffCards(next)
         }
         if (d?.tariffIntro && typeof d.tariffIntro === 'object' && !Array.isArray(d.tariffIntro)) {
+          // единый текст раздела: абзацы и пункты списка «- …» в одном поле
           const ti = { ...DEFAULT_TARIFF_INTRO }
-          for (const key of ['text', 'list', 'outro']) if (Array.isArray(d.tariffIntro[key])) ti[key] = d.tariffIntro[key].filter((x) => typeof x === 'string')
-          if (typeof d.tariffIntro.listTitle === 'string' && d.tariffIntro.listTitle.trim()) ti.listTitle = d.tariffIntro.listTitle
+          if (Array.isArray(d.tariffIntro.text) && d.tariffIntro.text.some((x) => typeof x === 'string' && x.trim())) {
+            ti.text = d.tariffIntro.text.filter((x) => typeof x === 'string')
+          }
           if (typeof d.tariffIntro.photo === 'string' && d.tariffIntro.photo) ti.photo = d.tariffIntro.photo
           setTariffIntro(ti)
         }
@@ -582,8 +594,8 @@ export default function App() {
         </div>
         <div className="side">
           <div className="intro">
-            {/* вступление правится в панели (блок перед «Родителям»); ** — выделение цветом */}
-            {introText.hero.map((t, i) => <p key={i}>{withLead(t)}</p>)}
+            {/* вступление правится в панели (блок перед «Родителям»); разметка — из редактора панели */}
+            {introText.hero.map((t, i) => <p key={i}>{withLead(t, true)}</p>)}
           </div>
           <div className="sand">
             <img className="kid-label" src={kidLabel} alt="" loading="lazy" decoding="async" />
@@ -604,7 +616,7 @@ export default function App() {
             </button>
             <img className="promo-arrow" src={potencial} alt="" aria-hidden="true" loading="lazy" decoding="async" />
           </div>
-          <p className="promo-text">{introText.promo.map((t, i) => <span key={i}>{withLead(t)} </span>)}</p>
+          <p className="promo-text">{introText.promo.map((t, i) => <span key={i}>{withLead(t, true)} </span>)}</p>
         </div>
       </section>
 
@@ -671,22 +683,35 @@ export default function App() {
         if (p.key === 'tariffs') return (
           <section id="tariffs" key={p.key}>
             <h2>{p.title}</h2>
-            {/* текст раздела, фото и карточки тарифов правятся в панели; ** — выделение жирным */}
+            {/* текст раздела, фото и карточки тарифов правятся в панели; разметка — из редактора панели.
+                Строки, начинающиеся с «- », становятся пунктами списка */}
             <div className="tariffs-intro">
               <div className="ti-text">
-                {tariffIntro.text.map((t, i) => <p key={i}>{withLead(t, 'b')}</p>)}
-                <p className="ti-h"><b>{tariffIntro.listTitle}</b></p>
-                <ul>{tariffIntro.list.map((t, i) => <li key={i}>{withLead(t, 'b')}</li>)}</ul>
-                {tariffIntro.outro.map((t, i) => <p key={i}>{withLead(t, 'b')}</p>)}
+                {(() => {
+                  const nodes = []
+                  let list = []
+                  const flush = (k) => {
+                    if (!list.length) return
+                    nodes.push(<ul key={`ul${k}`}>{list.map((t, i) => <li key={i}>{withLead(t)}</li>)}</ul>)
+                    list = []
+                  }
+                  tariffIntro.text.forEach((line, i) => {
+                    if (/^- /.test(line)) { list.push(line.slice(2)); return }
+                    flush(i)
+                    nodes.push(<p key={`p${i}`}>{withLead(line)}</p>)
+                  })
+                  flush(999)
+                  return nodes
+                })()}
               </div>
               <img className="ti-photo" src={tariffIntro.photo || kidsPhoto} width="800" height="603" loading="lazy" decoding="async" alt="Дети выполняют упражнения в комнате" />
             </div>
             <div className="tgrid" id="tariffs-card" ref={trackRef} onScroll={onTrackScroll}>
-              {Object.keys(TARIFF_LOOK).map((key) => {
-                const t = tariffCards[key]
-                const look = TARIFF_LOOK[key]
-                if (!t) return null
-                return <Tariff key={key} cls={look.cls} img={look.img} icon={look.icon} name={t.title} color={t.color} price={t.price} badge={t.badge} intro={t.intro} items={t.items} onEnroll={() => setOpen({ tariff: key })} />
+              {/* тарифы приходят с сервера: ключи могут быть любыми — зашитым соответствует свой
+                  рисунок папки, добавленным в панели — папка цвета карточки */}
+              {Object.entries(tariffCards).map(([key, t]) => {
+                const look = TARIFF_LOOK[key] || { img: FOLDER_BY_COLOR[t.color] || folderGreen }
+                return <Tariff key={key} cls={look.cls || ''} img={look.img} icon={look.icon} name={t.title} color={t.color} price={t.price} badge={t.badge} intro={t.intro} items={t.items} onEnroll={() => setOpen({ tariff: key })} />
               })}
             </div>
             <div className="tdots" role="group" aria-label="Выбор тарифа">

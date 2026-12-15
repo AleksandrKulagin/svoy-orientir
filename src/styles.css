@@ -940,6 +940,18 @@ h2 {
   gap: 10px;
 }
 
+/* ───── разметка из редактора панели: шрифт и цвет текста ───── */
+.ff-accent {
+  font-family: var(--font-accent);
+}
+
+.tc-ink { color: var(--ink); }
+.tc-mint { color: var(--mint-ink); }
+.tc-green { color: #2d4b46; }
+.tc-cactus { color: #47743a; }
+.tc-red { color: #6a1420; }
+.tc-tiger { color: #1c6b62; }
+
 .f-bottom {
   max-width: 1200px;
   margin: 0 auto;

@@ -22,7 +22,6 @@
       <form id="login-form" class="card login-card" autocomplete="on">
         <span class="eyebrow">«Свой ориентир»</span>
         <h1>Панель администратора</h1>
-        <p class="lead">Войдите, чтобы смотреть заявки с сайта, менять их статус и скачивать список в Excel.</p>
       <label>Логин
         <input name="user" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus>
       </label>
@@ -70,8 +69,7 @@
 
         <section class="toolbar" aria-label="Поиск и фильтры">
           <input id="q" type="search" placeholder="Поиск: имя, e-mail, № заявки" aria-label="Поиск" maxlength="200">
-          <select id="f-status" aria-label="Статус"></select>
-          <select id="f-tariff" aria-label="Тариф"></select>
+          <span id="f-tariff" aria-label="Фильтр по тарифу"></span>
           <button id="refresh" class="btn" type="button">Обновить</button>
           <a id="csv" class="btn" href="/api/admin/applications.csv" download>Скачать CSV</a>
         </section>
@@ -127,7 +125,7 @@
       </div>
       <dl id="d-fields" class="fields"></dl>
       <label>Статус
-        <select id="d-status" name="status"></select>
+        <span id="d-status-slot"></span>
       </label>
       <label>Заметка (видна только вам)
         <textarea id="d-note" name="note" rows="4" maxlength="2000" placeholder="Например: созвонились, ждём оплату"></textarea>

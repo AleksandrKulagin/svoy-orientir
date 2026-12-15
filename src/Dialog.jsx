@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import FolderWindow from './FolderWindow.jsx'
 import VideoPlayer, { fmt } from './VideoPlayer.jsx'
 import { SECTIONS, TERMS, VIDEOS, GLOSSARY_COLOR } from './content.js'
+import { renderRich } from './rich.jsx'
 
 const Play = ({ size }) => (
   <svg className="play-ico" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
@@ -142,7 +143,8 @@ export default function Dialog({ data, sections = SECTIONS, terms: glossary = TE
       <p className="soon">Термины на букву «{data.letter}» скоро появятся.</p>
     )
   ) : (
-    section.text.map((p, i) => <p key={i}>{p}</p>)
+    // текст окна правится в панели редактором: разметка <b>, <i>, шрифт и цвет видна на сайте
+    section.text.map((p, i) => <p key={i}>{renderRich(p)}</p>)
   )
 
   return (

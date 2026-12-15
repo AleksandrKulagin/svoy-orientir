@@ -84,7 +84,7 @@ test('тариф можно указать ключом; бесплатный т
   assert.equal((await postJson(s.url, formBody({ tariff: 'supervision' }))).status, 201)
   assert.equal((await postJson(s.url, formBody({ tariff: 'Первый ориентир', price: 0 }))).status, 201)
   const { items } = await s.app.store.list()
-  assert.deepEqual(items.map((a) => [a.tariff.key, a.price]), [['intro', 0], ['supervision', 799]])
+  assert.deepEqual(items.map((a) => [a.tariff.key, a.price]), [['intro', 0], ['supervision', 1299]])
 })
 
 test('ошибки проверки: 400 и список полей, в хранилище ничего не попадает', async (t) => {

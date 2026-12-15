@@ -13,11 +13,11 @@ import path from 'node:path'
 // Палитра: тёмные цвета сайта, на которых белый текст читается. Ключи хранятся
 // в файле; hex видит сайт. Значками палитры красят окна, разделы и тарифы.
 export const PALETTE = [
-  { key: 'green', label: 'Зелёный', hex: '#2d4b46' },
-  { key: 'cactus', label: 'Кактусовый', hex: '#47743a' },
-  { key: 'red', label: 'Бордовый', hex: '#6a1420' },
-  { key: 'tiger', label: 'Тигровый', hex: '#1c6b62' },
-  { key: 'mint', label: 'Мятный', hex: '#19786f' },
+  { key: 'green',   label: 'Зелёный',    hex: '#2d4b46' },
+  { key: 'cactus',  label: 'Кактусовый', hex: '#47743a' },
+  { key: 'red',     label: 'Бордовый',   hex: '#6a1420' },
+  { key: 'tiger',   label: 'Тигровый',   hex: '#1c6b62' },
+  { key: 'mint',    label: 'Мятный',     hex: '#19786f' },
   { key: 'emerald', label: 'Изумрудный', hex: '#1c7a6a' },
 ]
 
@@ -71,7 +71,9 @@ const DEFAULT_TERMS = {
 }
 
 // Тарифы: карточки на сайте и цены, по которым сервер принимает заявки.
-// Ключи фиксированы (у карточек свой рисунок), названия/цены/описания правятся в панели.
+// Ключи трёх зашитых (intro, full, supervision) фиксированы — у них свой рисунок папки.
+// Панель умеет добавлять новые тарифы (ключ создаётся из названия), удалять и скрывать
+// их (hidden) — на сайте показываются только видимые.
 const DEFAULT_TARIFFS = {
   intro: {
     title: 'Первый ориентир', price: 0, color: 'mint', badge: '',
@@ -89,19 +91,21 @@ const DEFAULT_TARIFFS = {
     items: ['Супервизии по схожим темам по запросу (индивидуально-подгрупповая, 40 минут)'],
   },
 }
-const TARIFF_KEYS = Object.keys(DEFAULT_TARIFFS)
+const TARIFF_BUILTIN = Object.keys(DEFAULT_TARIFFS)
+const TARIFF_KEY_RE = /^[a-z][a-z0-9-]{1,39}$/
 
-// Текст в разделе «Тарифы» до карточек. photo — картинка рядом с текстом:
+// Текст в разделе «Тарифы» до карточек — единый блок: обычные строки — абзацы,
+// строки, начинающиеся с «- », — пункты списка. photo — картинка рядом с текстом:
 // null — та, что зашита в сайт; '/api/media/tariffs-photo.webp' — загруженная из панели.
 const DEFAULT_TARIFF_INTRO = {
-  text: ['В треке «Свой ориентир» — не просто полезная информация, а поддержка: помощь в повседневных вопросах, готовые решения и уверенность в себе.'],
-  listTitle: 'Что входит в трек:',
-  list: [
-    '**Практические разборы.** Реальные ситуации: разбираем сложные вопросы и ищем решения, применимые уже сегодня.',
-    '**Поддержка и общение.** Пространство, где можно задать вопрос, поделиться переживаниями и быть понятым без осуждения.',
-    '**Полезные материалы.** Памятки, чек-листы и инструкции, к которым можно вернуться в нужный момент.',
+  text: [
+    'В треке «Свой ориентир» — не просто полезная информация, а поддержка: помощь в повседневных вопросах, готовые решения и уверенность в себе.',
+    '**Что входит в трек:**',
+    '- **Практические разборы.** Реальные ситуации: разбираем сложные вопросы и ищем решения, применимые уже сегодня.',
+    '- **Поддержка и общение.** Пространство, где можно задать вопрос, поделиться переживаниями и быть понятым без осуждения.',
+    '- **Полезные материалы.** Памятки, чек-листы и инструкции, к которым можно вернуться в нужный момент.',
+    '**«Свой ориентир» — это выбор поддержки, которая нужна Вам сейчас.** Найдите комфортный формат и время для себя.',
   ],
-  outro: ['**«Свой ориентир» — это выбор поддержки, которая нужна Вам сейчас.** Найдите комфортный формат и время для себя.'],
   photo: null,
 }
 
@@ -151,6 +155,18 @@ const KEY_RE = /^[a-z][a-z0-9-]{1,31}$/
 const control = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g
 const oneLine = (s) => s.normalize('NFC').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim()
 
+// ───────── разметка текста из редактора панели ─────────
+// В текстовых полях панель хранит разметку мини-редактора: <b>, <i> и <span class="…">
+// с классом шрифта (ff-*) или цвета текста (tc-*). Эти же теги разрешены при сохранении:
+// любой другой «похожий на тег» фрагмент вырезается целиком, остальной текст остаётся как есть —
+// исполнить чужой HTML на сайте нельзя, а «<» в обычном тексте («5 < 10») не теряется.
+const RICH_SPAN = /^<span class="(?:ff-main|ff-accent|tc-ink|tc-mint|tc-green|tc-cactus|tc-red|tc-tiger)">$/
+const TAG_LIKE = /<\/?[a-zA-Z][^<>]{0,300}>/g
+function cleanRich(s) {
+  return String(s ?? '').replace(TAG_LIKE, (m) => (m === '<b>' || m === '</b>' || m === '<i>' || m === '</i>' || m === '<strong>' || m === '</strong>' || m === '<em>' || m === '</em>' || m === '<span>' || m === '</span>' || RICH_SPAN.test(m) ? m : ''))
+}
+const cleanRichAll = (arr) => (Array.isArray(arr) ? arr.map(cleanRich) : arr)
+
 // Текст разбивается на абзацы: каждая строка — абзац (в панели так и печатается).
 const toParagraphs = (value, { max = PARA_MAX, count = PARA_COUNT_MAX, allowEmpty = false } = {}) => {
   if (typeof value !== 'string') return null
@@ -175,7 +191,7 @@ const toLines = (value, { max = 500, count = 20, allowEmpty = false } = {}) => {
 
 // Ключ из русского названия: «Клинические кейсы» → «klinicheskie-keysy».
 // Если в названии нет букв (например, только цифры) — нейтральный «razdel».
-const RU = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'e', ж: 'zh', з: 'z', и: 'i', й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'h', ц: 'c', ч: 'ch', ш: 'sh', щ: 'sch', ъ: '', ы: 'y', ь: '', э: 'e', ю: 'yu', я: 'ya' }
+const RU = { а:'a', б:'b', в:'v', г:'g', д:'d', е:'e', ё:'e', ж:'zh', з:'z', и:'i', й:'y', к:'k', л:'l', м:'m', н:'n', о:'o', п:'p', р:'r', с:'s', т:'t', у:'u', ф:'f', х:'h', ц:'c', ч:'ch', ш:'sh', щ:'sch', ъ:'', ы:'y', ь:'', э:'e', ю:'yu', я:'ya' }
 function slugFrom(title) {
   const s = oneLine(title).toLowerCase().split('').map((ch) => RU[ch] ?? ch).join('')
     .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 32).replace(/-+$/g, '')
@@ -275,30 +291,40 @@ export function createContentStore(dir) {
 
       // ── тарифы и текст раздела «Тарифы» ──
       if (data.tariffs && typeof data.tariffs === 'object' && !Array.isArray(data.tariffs)) {
-        for (const key of TARIFF_KEYS) {
-          const t = data.tariffs[key]
-          if (!t || typeof t !== 'object') continue
-          const cur = tariffs[key]
-          tariffs[key] = {
-            title: typeof t.title === 'string' && oneLine(t.title) ? oneLine(t.title).slice(0, TITLE_MAX) : cur.title,
-            price: Number.isInteger(t.price) && t.price >= 0 && t.price <= 1_000_000 ? t.price : cur.price,
-            color: COLOR_KEYS.includes(t.color) ? t.color : cur.color,
-            badge: typeof t.badge === 'string' ? oneLine(t.badge).slice(0, TITLE_MAX) : cur.badge,
-            intro: typeof t.intro === 'string' && oneLine(t.intro) ? oneLine(t.intro).slice(0, 300) : cur.intro,
-            items: Array.isArray(t.items) ? t.items.filter((x) => typeof x === 'string').map((x) => oneLine(x).slice(0, 500)).filter(Boolean).slice(0, 20) : cur.items,
-          }
-          if (!tariffs[key].items.length) tariffs[key].items = cur.items
+        const loaded = {}
+        for (const [key, t] of Object.entries(data.tariffs)) {
+          if (!TARIFF_KEY_RE.test(key) || !t || typeof t !== 'object' || Array.isArray(t)) continue
+          const base = DEFAULT_TARIFFS[key] || { title: 'Тариф', price: 0, color: 'mint', badge: '', intro: 'Для нового тарифа', items: ['Пункт тарифа'] }
+          const title = typeof t.title === 'string' && oneLine(t.title) ? oneLine(t.title).slice(0, TITLE_MAX) : base.title
+          const price = Number.isInteger(t.price) && t.price >= 0 && t.price <= 1_000_000 ? t.price : base.price
+          const color = COLOR_KEYS.includes(t.color) ? t.color : base.color
+          const badge = typeof t.badge === 'string' ? oneLine(t.badge).slice(0, TITLE_MAX) : base.badge
+          const intro = typeof t.intro === 'string' && oneLine(t.intro) ? oneLine(t.intro).slice(0, 300) : base.intro
+          let items = Array.isArray(t.items)
+            ? t.items.filter((x) => typeof x === 'string').map((x) => oneLine(x).slice(0, 500)).filter(Boolean).slice(0, 20)
+            : base.items
+          if (!items.length) items = base.items
+          loaded[key] = { title, price, color, badge, intro, items, hidden: t.hidden === true }
         }
+        if (Object.keys(loaded).length) tariffs = loaded // отсутствие ключа в файле = тариф удалён в панели
       }
       if (data.tariffIntro && typeof data.tariffIntro === 'object' && !Array.isArray(data.tariffIntro)) {
         const t = data.tariffIntro
         const paras = (v, max) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string').map((x) => oneLine(x).slice(0, max)).filter(Boolean) : null)
-        tariffIntro = {
-          text: paras(t.text, 1000) || tariffIntro.text,
-          listTitle: typeof t.listTitle === 'string' ? oneLine(t.listTitle).slice(0, TITLE_MAX) : tariffIntro.listTitle,
-          list: paras(t.list, 500) || tariffIntro.list,
-          outro: paras(t.outro, 1000) || tariffIntro.outro,
-          photo: MEDIA_FILE_RE.test(String(t.photo || '')) ? `/api/media/${t.photo}` : null,
+        if (t.listTitle !== undefined || t.list !== undefined || t.outro !== undefined) {
+          // старый формат (вступление + заголовок списка + список + заключение отдельными полями):
+          // собираем их в единый текст — заголовок становится жирной строкой, пункты — строками с «- »
+          const merged = [...(paras(t.text, 1000) || DEFAULT_TARIFF_INTRO.text)]
+          const lt = typeof t.listTitle === 'string' ? oneLine(t.listTitle).slice(0, TITLE_MAX) : ''
+          if (lt) merged.push(`<b>${lt}</b>`)
+          for (const item of paras(t.list, 500) || []) merged.push(`- ${item}`)
+          merged.push(...(paras(t.outro, 1000) || []))
+          tariffIntro = { text: merged.length ? merged : structuredClone(DEFAULT_TARIFF_INTRO.text), photo: MEDIA_FILE_RE.test(String(t.photo || '')) ? `/api/media/${t.photo}` : null }
+        } else {
+          tariffIntro = {
+            text: paras(t.text, 1000) || tariffIntro.text,
+            photo: MEDIA_FILE_RE.test(String(t.photo || '')) ? `/api/media/${t.photo}` : null,
+          }
         }
       }
 
@@ -331,12 +357,12 @@ export function createContentStore(dir) {
     await fsp.rename(tmp, file)
   }
   const scheduleSave = () => {
-    const run = pending.catch(() => { }).then(save)
-    pending = run.catch(() => { })
+    const run = pending.catch(() => {}).then(save)
+    pending = run.catch(() => {})
     return run
   }
   // для тестов: дождаться, когда все запланированные записи дойдут до диска
-  const flush = () => pending.catch(() => { }).then(() => { })
+  const flush = () => pending.catch(() => {}).then(() => {})
 
   // ───────── наружу: данные для панели и для сайта ─────────
 
@@ -356,9 +382,9 @@ export function createContentStore(dir) {
   const publicAll = () => Object.fromEntries(Object.entries(sections).map(([key, s]) => [key, { title: s.title, color: HEX_OF[s.color], text: [...s.text], page: s.page }]))
 
   const publicTerms = () => Object.fromEntries(Object.entries(terms).map(([l, items]) => [l, items.map((t) => ({ ...t }))]))
-  const listTariffs = () => TARIFF_KEYS.map((key) => ({ key, ...tariffs[key] }))
-  const publicTariffs = () => Object.fromEntries(listTariffs().map(({ key, ...t }) => [key, { ...t, color: HEX_OF[t.color] }]))
-  const publicTariffIntro = () => ({ ...tariffIntro, text: [...tariffIntro.text], list: [...tariffIntro.list], outro: [...tariffIntro.outro] })
+  const listTariffs = () => Object.entries(tariffs).map(([key, t]) => ({ key, ...t, builtin: TARIFF_BUILTIN.includes(key) }))
+  const publicTariffs = () => Object.fromEntries(listTariffs().filter((t) => !t.hidden).map(({ key, hidden, builtin, ...t }) => [key, { ...t, color: HEX_OF[t.color] }]))
+  const publicTariffIntro = () => ({ ...tariffIntro, text: [...tariffIntro.text] })
   const publicIntro = () => ({ hero: [...intro.hero], promo: [...intro.promo] })
   const privacyDoc = () => ({ lead: privacy.lead, sections: privacy.sections.map((s) => ({ h: s.h, p: [...s.p] })) })
 
@@ -394,7 +420,7 @@ export function createContentStore(dir) {
     if (body.text !== undefined || !partial) {
       const paras = toParagraphs(body.text)
       if (!paras) errors.text = `Текст нужен не пустой: до ${PARA_COUNT_MAX} абзацев по ${PARA_MAX} символов (каждая строка — абзац)`
-      else out.text = paras
+      else out.text = cleanRichAll(paras)
     }
     if (body.page !== undefined) {
       if (!pageKeys().has(body.page)) errors.page = 'Такого раздела на сайте нет — выберите раздел из списка'
@@ -469,45 +495,82 @@ export function createContentStore(dir) {
 
   // ───────── тарифы ─────────
 
-  async function updateTariff(key, body) {
-    if (!TARIFF_KEYS.includes(key)) return { notFound: true }
+  // проверка полей карточки тарифа. partial — можно передать подмножество полей;
+  // requireAll — при добавлении название, описание и пункты обязательны
+  function validateTariff(body, { partial = false } = {}) {
     if (!body || typeof body !== 'object' || Array.isArray(body)) return { ok: false, errors: { _: 'Ожидается JSON-объект' } }
     const errors = {}
     const out = {}
-    if (body.title !== undefined) {
+    if (body.title !== undefined || !partial) {
       const title = typeof body.title === 'string' ? oneLine(body.title) : ''
       if (!title) errors.title = 'Укажите название тарифа'
       else if (title.length > TITLE_MAX) errors.title = `Название слишком длинное (не больше ${TITLE_MAX} символов)`
       else out.title = title
     }
-    if (body.price !== undefined) {
+    if (body.price !== undefined || !partial) {
       if (!Number.isInteger(body.price) || body.price < 0 || body.price > 1_000_000) errors.price = 'Цена — целое число от 0 до 1 000 000'
       else out.price = body.price
     }
-    if (body.intro !== undefined) {
+    if (body.intro !== undefined || !partial) {
       const t = typeof body.intro === 'string' ? oneLine(body.intro) : ''
       if (!t) errors.intro = 'Укажите короткое описание тарифа'
       else if (t.length > 300) errors.intro = 'Описание — не больше 300 символов'
       else out.intro = t
     }
-    if (body.items !== undefined) {
+    if (body.items !== undefined || !partial) {
       const items = toLines(body.items)
       if (!items) errors.items = 'Пункты нужны не пустые: до 20 строк по 500 символов (каждая строка — пункт)'
-      else out.items = items
+      else out.items = cleanRichAll(items)
     }
     if (body.badge !== undefined) {
       if (typeof body.badge !== 'string') errors.badge = 'Плашка — это текст'
       else out.badge = oneLine(body.badge).slice(0, TITLE_MAX)
     }
-    if (body.color !== undefined) {
+    if (body.color !== undefined || !partial) {
       if (!COLOR_KEYS.includes(body.color)) errors.color = 'Выберите цвет из палитры'
       else out.color = body.color
     }
-    if (Object.keys(errors).length) return { ok: false, errors }
-    if (!Object.keys(out).length) return { ok: false, errors: { _: 'Нечего менять: передайте title, price, intro, items, badge и/или color' } }
-    Object.assign(tariffs[key], out)
+    if (body.hidden !== undefined) {
+      if (typeof body.hidden !== 'boolean') errors.hidden = 'Скрытие — это true или false'
+      else out.hidden = body.hidden
+    }
+    return { ok: !Object.keys(errors).length, errors, value: out }
+  }
+
+  async function updateTariff(key, body) {
+    if (!tariffs[key]) return { notFound: true }
+    const checked = validateTariff(body, { partial: true })
+    if (!checked.ok) return checked
+    if (!Object.keys(checked.value).length) return { ok: false, errors: { _: 'Нечего менять: передайте title, price, intro, items, badge, color и/или hidden' } }
+    Object.assign(tariffs[key], checked.value)
     await scheduleSave()
     return { ok: true, tariff: { key, ...tariffs[key] } }
+  }
+
+  // добавление тарифа: ключ создаётся из названия (админ может задать и свой).
+  // Ключ должен быть свободен среди тарифов; совпадение с зашитым ключом возвращает
+  // карточке её особый рисунок папки — это допустимо
+  async function createTariff(body) {
+    const checked = validateTariff(body)
+    if (!checked.ok) return checked
+    const rawKey = String(body.key ?? '').trim().toLowerCase()
+    const explicit = TARIFF_KEY_RE.test(rawKey)
+    if (rawKey && !explicit) return { ok: false, errors: { key: 'Ключ — латиница, цифры и дефис, начинается с буквы' } }
+    if (explicit && RESERVED.includes(rawKey)) return { ok: false, errors: { key: 'Этот ключ занят сайтом — выберите другой' } }
+    const base = explicit ? rawKey : slugFrom(checked.value.title)
+    let key = base
+    for (let n = 2; tariffs[key] || RESERVED.includes(key); n++) key = `${base}-${n}`
+    tariffs[key] = { ...checked.value, hidden: false }
+    await scheduleSave()
+    return { ok: true, tariff: { key, ...tariffs[key] } }
+  }
+
+  async function removeTariff(key) {
+    if (!tariffs[key]) return { notFound: true }
+    if (Object.keys(tariffs).length <= 1) return { ok: false, errors: { _: 'Должен остаться хотя бы один тариф — сначала добавьте другой' } }
+    delete tariffs[key]
+    await scheduleSave()
+    return { ok: true }
   }
 
   async function updateTariffIntro(body) {
@@ -515,23 +578,10 @@ export function createContentStore(dir) {
     const errors = {}
     const out = {}
     if (body.text !== undefined) {
-      const paras = toParagraphs(body.text, { max: 1000, count: 10 })
-      if (!paras) errors.text = 'Текст — до 10 абзацев по 1000 символов'
-      else out.text = paras
-    }
-    if (body.listTitle !== undefined) {
-      if (typeof body.listTitle !== 'string') errors.listTitle = 'Заголовок списка — текст'
-      else out.listTitle = oneLine(body.listTitle).slice(0, TITLE_MAX)
-    }
-    if (body.list !== undefined) {
-      const items = toLines(body.list, { max: 500, count: 15, allowEmpty: true })
-      if (items === null) errors.list = 'Пункты списка — до 15 строк по 500 символов'
-      else out.list = items
-    }
-    if (body.outro !== undefined) {
-      const paras = toParagraphs(body.outro, { max: 1000, count: 5, allowEmpty: true })
-      if (paras === null) errors.outro = 'Заключение — до 5 абзацев по 1000 символов'
-      else out.outro = paras
+      // единый текст: абзацы и пункты списка «- …» в одном поле
+      const paras = toParagraphs(body.text, { max: 1000, count: 40 })
+      if (!paras) errors.text = 'Текст — до 40 строк по 1000 символов (каждая строка — абзац или пункт списка)'
+      else out.text = cleanRichAll(paras)
     }
     if (body.photo !== undefined) {
       if (body.photo === null || body.photo === '') out.photo = null
@@ -539,7 +589,7 @@ export function createContentStore(dir) {
       else errors.photo = 'Сначала загрузите картинку кнопкой «Заменить изображение»'
     }
     if (Object.keys(errors).length) return { ok: false, errors }
-    if (!Object.keys(out).length) return { ok: false, errors: { _: 'Нечего менять: передайте text, listTitle, list, outro и/или photo' } }
+    if (!Object.keys(out).length) return { ok: false, errors: { _: 'Нечего менять: передайте text и/или photo' } }
     Object.assign(tariffIntro, out)
     await scheduleSave()
     return { ok: true, tariffIntro: publicTariffIntro() }
@@ -555,7 +605,7 @@ export function createContentStore(dir) {
       if (body[field] === undefined) continue
       const paras = toParagraphs(body[field], { max: PARA_MAX, count: 10 })
       if (!paras) errors[field] = 'Нужен непустой текст: до 10 абзацев по 2000 символов (каждая строка — абзац)'
-      else out[field] = paras
+      else out[field] = cleanRichAll(paras)
     }
     if (Object.keys(errors).length) return { ok: false, errors }
     if (!Object.keys(out).length) return { ok: false, errors: { _: 'Нечего менять: передайте hero и/или promo' } }
@@ -643,6 +693,19 @@ export function createContentStore(dir) {
   }
 
   // ───────── разделы страницы ─────────
+
+  // порядок окон-разделов на сайте = порядок ключей в объекте sections. Панель присылает
+  // полный список ключей после перетаскивания окна; пересобираем объект в новом порядке.
+  async function reorderSections(body) {
+    const order = Array.isArray(body?.order) ? body.order : null
+    const current = Object.keys(sections)
+    const ok = order && order.length === current.length && new Set(order).size === order.length
+      && order.every((k) => typeof k === 'string' && current.includes(k))
+    if (!ok) return { ok: false, errors: { order: 'Передайте полный порядок всех окон — каждое по одному разу' } }
+    sections = Object.fromEntries(order.map((k) => [k, sections[k]]))
+    await scheduleSave()
+    return { ok: true }
+  }
 
   // смена порядка: панель присылает новый порядок целиком (после перетаскивания или кнопок ↑↓)
   async function reorderPages(body) {
@@ -740,8 +803,8 @@ export function createContentStore(dir) {
   return {
     file, palette: () => PALETTE.map((p) => ({ ...p })), letters: () => LETTERS.split(''),
     list, pageList, deletedList, publicPages, publicAll, publicTerms, listTariffs, publicTariffs, publicTariffIntro, publicIntro, privacyDoc,
-    findTariff, create, update, remove, updateTerms, updateTariff, updateTariffIntro, updateIntro, updatePrivacy,
+    findTariff, create, update, remove, updateTerms, updateTariff, createTariff, removeTariff, updateTariffIntro, updateIntro, updatePrivacy,
     saveMedia, removeMedia, mediaFile,
-    reorderPages, updatePage, createPage, removePage, restorePage, flush,
+    reorderPages, reorderSections, updatePage, createPage, removePage, restorePage, flush,
   }
 }

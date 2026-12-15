@@ -26,12 +26,36 @@ function h(tag, props, ...kids) {
     if (v == null || v === false) continue
     if (k === 'class') el.className = v
     else if (k === 'text') el.textContent = v
+    else if (k === 'style' && typeof v === 'object') for (const [p, pv] of Object.entries(v)) el.style.setProperty(p, pv) // CSSOM: CSP запрещает style-атрибуты, а inline-стили через style-свойство разрешены
     else if (k.startsWith('on')) el.addEventListener(k.slice(2), v)
     else el.setAttribute(k, v === true ? '' : v)
   }
   for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid) // строки становятся текстовыми узлами
   return el
 }
+
+// SVG-элемент для иконок панели (стрелки, шеврон, кружки): namespace обязателен
+const svgEl = (tag, attrs = {}, ...kids) => {
+  const el = document.createElementNS('http://www.w3.org/2000/svg', tag)
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
+  for (const kid of kids.flat()) el.append(kid)
+  return el
+}
+const chevronIcon = () => svgEl('svg', { viewBox: '0 0 16 16', width: '15', height: '15', 'aria-hidden': 'true', focusable: 'false' },
+  svgEl('path', { d: 'M4 6l4 4 4-4', fill: 'none', stroke: 'currentColor', 'stroke-width': '2.2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }))
+// глаз: тариф виден на сайте или скрыт (перечёркнутый)
+const eyeIcon = (off = false) => svgEl('svg', { viewBox: '0 0 24 24', width: '18', height: '18', 'aria-hidden': 'true', focusable: 'false', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' },
+  off
+    ? [
+        svgEl('path', { d: 'M9.9 5.2A10.4 10.4 0 0 1 12 5c6.4 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.1M6.6 6.6A17.4 17.4 0 0 0 2 12s3.6 7 10 7a9.9 9.9 0 0 0 4.4-1' }),
+        svgEl('path', { d: 'M9.9 9.9a3 3 0 0 0 4.2 4.2' }),
+        svgEl('path', { d: 'M3 3l18 18' }),
+      ]
+    : [
+        svgEl('path', { d: 'M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z' }),
+        svgEl('circle', { cx: '12', cy: '12', r: '3' }),
+      ])
+const gripIcon = (cls) => h('span', { class: cls, 'aria-hidden': 'true', text: '⠿' })
 
 const fmtDate = (iso) => new Date(iso).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 const statusLabel = (key) => state.statuses.find((s) => s.key === key)?.label || key
@@ -59,7 +83,287 @@ async function api(path, { method = 'GET', body } = {}) {
   return data
 }
 
-// ───────── вход и выход ─────────
+// ───────── выпадающий список в стилистике сайта ─────────
+// Нативный select перекрасить нельзя: открытый список рисует система. Этот рисуем сами:
+// закрытое поле — «пилюля» со стрелкой сайта, список — белая карточка с мятным наведением.
+// options: [{ value, label, swatch? }] — swatch это hex цвета для кружка слева.
+// Возвращает объект { el, value, close } — value читается и присваивается как у select.
+let openSelect = null // открытый список один: открытие нового закрывает предыдущий
+
+function siteSelect({ options, value, onChange, ariaLabel = '', className = '', alwaysNotify = false }) {
+  let val = options.some((o) => o.value === value) ? value : options[0]?.value ?? ''
+  let isOpen = false
+  const root = h('span', { class: `site-select${className ? ` ${className}` : ''}` })
+  const swatch = h('span', { class: 'ss-swatch', hidden: '' })
+  const label = h('span', { class: 'ss-label' })
+  const btn = h('button', { class: 'ss-btn', type: 'button', 'aria-haspopup': 'listbox', 'aria-expanded': 'false', 'aria-label': ariaLabel || null }, swatch, label, chevronIcon())
+  const pop = h('ul', { class: 'ss-pop', role: 'listbox', hidden: '' })
+  const api = {}
+
+  const renderBtn = () => {
+    const o = options.find((x) => x.value === val)
+    label.textContent = o ? o.label : ''
+    if (o?.swatch) { swatch.hidden = false; swatch.style.setProperty('background', o.swatch) }
+    else swatch.hidden = true
+  }
+
+  const renderPop = () => {
+    pop.replaceChildren(...options.map((o) => {
+      const opt = h('li', { role: 'option', 'aria-selected': String(o.value === val) },
+        h('button', { class: `ss-opt${o.value === val ? ' is-picked' : ''}`, type: 'button', onclick: () => { pick(o.value, true); close(); btn.focus() } },
+          o.swatch ? h('span', { class: 'ss-swatch', style: { background: o.swatch } }) : null,
+          h('span', { class: 'ss-label', text: o.label }),
+        ))
+      return opt
+    }))
+  }
+
+  const onOutside = (e) => { if (!root.contains(e.target)) close() }
+
+  const open = () => {
+    if (openSelect && openSelect !== api) openSelect.close()
+    isOpen = true
+    renderPop()
+    pop.hidden = false
+    btn.setAttribute('aria-expanded', 'true')
+    root.classList.add('is-open')
+    document.addEventListener('mousedown', onOutside)
+    openSelect = api
+    ;(pop.querySelector('.is-picked') || pop.querySelector('.ss-opt'))?.focus()
+  }
+  const close = () => {
+    if (!isOpen) return
+    isOpen = false
+    pop.hidden = true
+    btn.setAttribute('aria-expanded', 'false')
+    root.classList.remove('is-open')
+    document.removeEventListener('mousedown', onOutside)
+    if (openSelect === api) openSelect = null
+  }
+  const pick = (v, fromUser = false) => {
+    const same = v === val
+    val = v
+    renderBtn()
+    // повторный выбор того же пункта по клику тоже уведомляет: в мини-редакторе «Обычный шрифт»
+    // снимает шрифт с выделения даже тогда, когда «Обычный» уже показан в поле
+    if (onChange && (!same || fromUser || alwaysNotify)) onChange(v)
+  }
+
+  btn.addEventListener('click', () => (isOpen ? close() : open()))
+  btn.addEventListener('keydown', (e) => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); open() } })
+  pop.addEventListener('keydown', (e) => {
+    const opts = [...pop.querySelectorAll('.ss-opt')]
+    const i = opts.indexOf(document.activeElement)
+    if (e.key === 'ArrowDown') { e.preventDefault(); opts[Math.min(i + 1, opts.length - 1)]?.focus() }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); opts[Math.max(i - 1, 0)]?.focus() }
+    else if (e.key === 'Escape') { e.preventDefault(); close(); btn.focus() }
+    else if (e.key === 'Tab') close()
+  })
+
+  Object.assign(api, {
+    el: root,
+    close,
+    get value() { return val },
+    set value(v) { if (options.some((o) => o.value === v)) { val = v; renderBtn() } },
+  })
+  root.append(btn, pop)
+  renderBtn()
+  return api
+}
+
+// ───────── мини-редактор текста ─────────
+// Жирный, курсив, шрифт и цвет — прямо в поле, без «**». Разметка хранится компактными
+// тегами <b>, <i> и <span class="ff-…|tc-…"> — ровно тот набор, который сервер разрешает при сохранении.
+const RICH_FONTS = [
+  { value: '', label: 'Обычный' },
+  { value: 'ff-accent', label: 'Акцентный' },
+]
+const RICH_COLORS = [
+  { value: 'tc-ink', label: 'Основной', swatch: '#343a36' },
+  { value: 'tc-mint', label: 'Зелёный акцент', swatch: '#19786f' },
+]
+// историческая разметка «**жирный**» из прежних текстов: при загрузке в редактор превращается в настоящее жирное
+const STARS_RE = /\*\*(.+?)\*\*/g
+
+function richEditor({ value = '', rows = 4, placeholder = '', ariaLabel = '', leadStars = false }) {
+  const area = h('div', {
+    class: 'rte-area',
+    contenteditable: 'true',
+    role: 'textbox',
+    'aria-multiline': 'true',
+    'aria-label': ariaLabel || 'Текст',
+    'data-placeholder': placeholder || '',
+  })
+  area.style.setProperty('min-height', `${Math.max(2, rows) * 26 + 12}px`)
+
+  // ── инструменты ──
+  const currentSel = () => {
+    const sel = document.getSelection()
+    if (!sel.rangeCount) return null
+    const r = sel.getRangeAt(0)
+    return area.contains(r.commonAncestorContainer) ? r : null
+  }
+  // последнее выделение внутри поля: кнопки над полем забирают фокус, а выделение нужно вернуть,
+  // чтобы действие применилось к тому, что администратор выделил (в т.ч. при возврате фокуса)
+  let savedRange = null
+  const rememberSel = () => { const r = currentSel(); if (r) savedRange = r.cloneRange() }
+  area.addEventListener('blur', rememberSel)
+  area.addEventListener('keyup', rememberSel)
+  area.addEventListener('mouseup', rememberSel)
+  const restoreSel = () => {
+    const sel = document.getSelection()
+    if (!currentSel() && savedRange) { try { sel.removeAllRanges(); sel.addRange(savedRange) } catch { /* ignore */ } }
+    return sel
+  }
+  const exec = (cmd) => { area.focus(); restoreSel(); document.execCommand(cmd, false, null); savedRange = null }
+  // обернуть выделение в span с классом (шрифт или цвет); без выделения — вставить слово «текст» под формат
+  const wrapSpan = (cls) => {
+    area.focus()
+    const sel = restoreSel()
+    const range = currentSel()
+    savedRange = null
+    if (!range || !sel) return
+    const span = document.createElement('span')
+    span.className = cls
+    try {
+      if (range.collapsed) {
+        span.textContent = 'текст'
+        range.insertNode(span)
+        const r2 = document.createRange()
+        r2.selectNodeContents(span)
+        sel.removeAllRanges()
+        sel.addRange(r2)
+      } else {
+        const frag = range.extractContents()
+        span.append(frag)
+        range.insertNode(span)
+        const r2 = document.createRange()
+        r2.selectNodeContents(span)
+        sel.removeAllRanges()
+        sel.addRange(r2)
+      }
+    } catch { /* выделение не внутри поля — ничего не делаем */ }
+  }
+  const unwrapRichIn = (el, which = /^(?:ff|tc)-/) => {
+    el.querySelectorAll('span').forEach((sp) => {
+      if (!which.test(sp.className)) return
+      const parent = sp.parentNode
+      if (!parent) return
+      while (sp.firstChild) parent.insertBefore(sp.firstChild, sp)
+      sp.remove()
+    })
+    el.normalize()
+  }
+  // снять класс-обёртку с выделения: какой — решает регулярка (шрифт ff-*, цвет tc-*).
+  // Раскрываем все span-обёртки, пересекающиеся с выделением: выделение может целиком
+  // лежать внутри span (тогда extractContents оставил бы пустой span) или пересекать несколько
+  const unwrapSelection = (which) => {
+    area.focus()
+    const sel = restoreSel()
+    const range = currentSel()
+    savedRange = null
+    if (!range || !sel) return
+    if (range.collapsed) { unwrapRichIn(area, which); return }
+    const targets = [...area.querySelectorAll('span')].filter((sp) => which.test(sp.className.trim()) && range.intersectsNode(sp))
+    for (const sp of targets) {
+      const parent = sp.parentNode
+      if (!parent) continue
+      while (sp.firstChild) parent.insertBefore(sp.firstChild, sp)
+      sp.remove()
+    }
+    area.normalize()
+  }
+  const clearFmt = () => {
+    area.focus()
+    restoreSel()
+    document.execCommand('removeFormat', false, null) // снимает жирный и курсив в выделении
+    savedRange = null
+    const range = currentSel()
+    if (range && !range.collapsed) unwrapSelection(/^(?:ff|tc)-/)
+    else { document.execCommand('removeFormat', false, null); unwrapRichIn(area) }
+  }
+  // «Акцентный» оборачивает выделение в ff-accent, «Обычный» — снимает шрифт с выделения
+  const applyFont = (v) => { if (v) wrapSpan(v); else unwrapSelection(/^ff-/) }
+
+  const toolbar = h('div', { class: 'rte-bar', role: 'toolbar', 'aria-label': 'Оформление текста' },
+    h('button', { class: 'rte-btn', type: 'button', title: 'Жирный (Ctrl+B)', 'aria-label': 'Жирный', onclick: () => exec('bold') }, h('b', { text: 'Ж' })),
+    h('button', { class: 'rte-btn', type: 'button', title: 'Курсив (Ctrl+I)', 'aria-label': 'Курсив', onclick: () => exec('italic') }, h('i', { text: 'К' })),
+    h('span', { class: 'rte-sep' }),
+    (() => { const s = siteSelect({ options: RICH_FONTS, value: '', ariaLabel: 'Шрифт', className: 'ss-mini', alwaysNotify: true, onChange: applyFont }); return s.el })(),
+    (() => { const s = siteSelect({ options: RICH_COLORS, value: 'tc-ink', ariaLabel: 'Цвет текста', className: 'ss-mini', alwaysNotify: true, onChange: (v) => wrapSpan(v) }); return s.el })(),
+    h('span', { class: 'rte-sep' }),
+    h('button', { class: 'rte-btn rte-clear', type: 'button', title: 'Убрать оформление с выделенного текста', 'aria-label': 'Убрать оформление', onclick: clearFmt }, h('span', { class: 'rte-clear-x', 'aria-hidden': 'true', text: '✕' })),
+  )
+
+  // ── вставка только простым текстом: чужая разметка из буфера не ломает поле ──
+  area.addEventListener('paste', (e) => {
+    e.preventDefault()
+    const text = String(e.clipboardData?.getData('text/plain') || '')
+    document.execCommand('insertText', false, text.replace(/\r\n?/g, '\n'))
+  })
+  area.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && (e.key === 'b' || e.key === 'B')) { e.preventDefault(); exec('bold') }
+    if ((e.ctrlKey || e.metaKey) && (e.key === 'i' || e.key === 'I')) { e.preventDefault(); exec('italic') }
+  })
+
+  // ── загрузка текста в поле: разрешённые теги → видимое оформление, остальное — текст ──
+  const RICH_TOKEN = /(<\/?b>|<\/?strong>|<\/?i>|<\/?em>|<\/?span>|<span class="(?:ff-main|ff-accent|tc-ink|tc-mint|tc-green|tc-cactus|tc-red|tc-tiger)">)/
+  const putLine = (line, block) => {
+    // «**жирный**» из прежних текстов: во вступлении это зелёное выделение цветом, в остальном — жирный
+    const prepared = String(line).replace(STARS_RE, leadStars ? '<b><span class="tc-mint">$1</span></b>' : '<b>$1</b>')
+    const stack = [block]
+    for (const token of prepared.split(RICH_TOKEN)) {
+      if (!token) continue
+      const top = stack[stack.length - 1]
+      const spanOpen = /^<span class="((?:ff|tc)-[a-z]+)">$/.exec(token)
+      if (token === '<b>' || token === '<strong>') { const el = document.createElement('b'); top.append(el); stack.push(el) }
+      else if (token === '<i>' || token === '<em>') { const el = document.createElement('i'); top.append(el); stack.push(el) }
+      else if (spanOpen) { const el = document.createElement('span'); el.className = spanOpen[1]; top.append(el); stack.push(el) }
+      else if (token === '</b>' || token === '</strong>' || token === '</i>' || token === '</em>' || token === '</span>') { if (stack.length > 1) stack.pop() }
+      else top.append(document.createTextNode(token.replace(/\u00a0/g, ' ')))
+    }
+    block.normalize()
+  }
+  const load = (text) => {
+    area.replaceChildren()
+    const lines = String(text).split('\n')
+    for (const line of lines) {
+      const block = document.createElement('div')
+      putLine(line, block)
+      area.append(block)
+    }
+    if (!area.children.length) area.append(document.createElement('div'))
+    // строка с <br> в конце, чтобы пустое поле не схлопывалось и Enter работал предсказуемо
+    if (!area.lastChild.childNodes.length) area.lastChild.append(document.createElement('br'))
+  }
+
+  // ── сборка текста из поля: блоки → строки, оформление → теги ──
+  const serializeInline = (node) => {
+    let out = ''
+    for (const child of node.childNodes) {
+      if (child.nodeType === Node.TEXT_NODE) out += child.textContent.replace(/\u00a0/g, ' ')
+      else if (child.nodeType === Node.ELEMENT_NODE) {
+        const tag = child.tagName
+        if (tag === 'BR') out += '\n'
+        else if (tag === 'B' || tag === 'STRONG') out += `<b>${serializeInline(child)}</b>`
+        else if (tag === 'I' || tag === 'EM') out += `<i>${serializeInline(child)}</i>`
+        else if (tag === 'SPAN' && /^(?:ff|tc)-/.test(child.className)) out += `<span class="${child.className.trim()}">${serializeInline(child)}</span>`
+        else out += serializeInline(child)
+      }
+    }
+    return out
+  }
+  const getValue = () => {
+    // блоки поля → строки; внутри строки BR тоже перевод строки; пустые строки отбрасываются (сервер так же)
+    const lines = [...area.children].map((block) => serializeInline(block)).join('\n').split('\n').map((l) => l.trim()).filter(Boolean)
+    return lines.join('\n')
+  }
+
+  load(value)
+
+  return { el: h('div', { class: 'rte' }, toolbar, area), getValue, load }
+}
+
 
 // «Глаз» в поле пароля: показать набранное, чтобы проверить, нет ли опечатки
 const pwInput = $('#login-form [name=password]')
@@ -173,12 +477,16 @@ function render() {
 }
 
 function buildFilters() {
-  const st = $('#f-status')
-  st.replaceChildren(h('option', { value: '', text: 'Все статусы' }), ...state.statuses.map((s) => h('option', { value: s.key, text: s.label })))
-  st.value = state.filters.status
-  const tr = $('#f-tariff')
-  tr.replaceChildren(h('option', { value: '', text: 'Все тарифы' }), ...state.tariffs.map((t) => h('option', { value: t.key, text: t.title })))
-  tr.value = state.filters.tariff
+  // фильтр по статусу не нужен: сводка выше и так фильтрует статусы кликом по карточкам.
+  // Тариф — свой выпадающий список в стилистике сайта (нативный select перекрасить нельзя)
+  const tr = siteSelect({
+    options: [{ value: '', label: 'Все тарифы' }, ...state.tariffs.map((t) => ({ value: t.key, label: t.title }))],
+    value: state.filters.tariff,
+    ariaLabel: 'Фильтр по тарифу',
+    className: 'ss-filter',
+    onChange: (v) => setFilter('tariff', v),
+  })
+  $('#f-tariff').replaceChildren(tr.el)
   $('#q').value = state.filters.q
 }
 
@@ -201,23 +509,12 @@ function contactNode(contact) {
   return h('a', { class: 'contact', href, text: contact, onclick: (e) => e.stopPropagation() })
 }
 
-function statusSelect(item) {
-  const sel = h('select', { class: `status-select s-${item.status}`, 'aria-label': `Статус заявки №${item.id}`, onclick: (e) => e.stopPropagation() },
-    ...state.statuses.map((s) => h('option', { value: s.key, text: s.label })))
-  sel.value = item.status
-  sel.addEventListener('change', async () => {
-    const prev = item.status
-    try {
-      const { item: saved } = await api(`/api/admin/applications/${item.id}`, { method: 'PATCH', body: { status: sel.value } })
-      Object.assign(item, saved)
-      toast(`Заявка №${item.id}: ${statusLabel(item.status)}`)
-      await refresh({ quiet: true })
-    } catch (err) {
-      sel.value = prev
-      if (err.status !== 401) toast(err.message, true)
-    }
-  })
-  return sel
+// чип тарифа, покрашенный в цвет тарифа из панели (hex приходит в сессии)
+function tariffChip(it) {
+  const chip = h('span', { class: 'tariff-chip', text: it.tariff?.title || '—' })
+  const t = state.tariffs.find((x) => (it.tariff?.key && x.key === it.tariff.key) || (it.tariff?.title && x.title === it.tariff.title))
+  if (t?.hex) chip.style.setProperty('--tc', t.hex)
+  return chip
 }
 
 function renderRows() {
@@ -231,8 +528,9 @@ function renderRows() {
     h('td', { class: 'date', 'data-label': 'Дата', text: fmtDate(it.createdAt) }),
     h('td', { class: 'name', 'data-label': 'Имя', text: it.name }),
     h('td', { 'data-label': 'Контакт' }, contactNode(it.contact)),
-    h('td', { 'data-label': 'Тариф' }, h('span', { class: 'tariff-chip', text: it.tariff?.title || '—' })),
-    h('td', { 'data-label': 'Статус' }, statusSelect(it)),
+    h('td', { 'data-label': 'Тариф' }, tariffChip(it)),
+    // статус — просто цветная плашка: менять статус можно в карточке заявки, выпадающие меню в строках больше не нужны
+    h('td', { 'data-label': 'Статус' }, h('span', { class: `status-pill s-${it.status}`, text: statusLabel(it.status) })),
     h('td', { class: 'note', 'data-label': 'Заметка' }, it.note ? h('span', { class: 'clip', text: it.note }) : null),
   )))
 }
@@ -259,8 +557,6 @@ $('#q').addEventListener('input', (e) => {
   clearTimeout(searchTimer)
   searchTimer = setTimeout(() => { state.filters.q = e.target.value.trim(); state.page = 0; refresh() }, 300)
 })
-$('#f-status').addEventListener('change', (e) => setFilter('status', e.target.value))
-$('#f-tariff').addEventListener('change', (e) => setFilter('tariff', e.target.value))
 $('#refresh').addEventListener('click', () => refresh())
 $('#prev').addEventListener('click', () => { state.page = Math.max(0, state.page - 1); refresh() })
 $('#next').addEventListener('click', () => { state.page += 1; refresh() })
@@ -268,6 +564,7 @@ $('#next').addEventListener('click', () => { state.page += 1; refresh() })
 // ───────── карточка заявки ─────────
 
 const dlg = $('#detail')
+let dStatusSel = null // статус в карточке — свой выпадающий список в стилистике сайта
 
 function openDetail(id) {
   const it = state.items.find((x) => x.id === id)
@@ -283,9 +580,13 @@ function openDetail(id) {
     row('Комментарий', it.comment || '—'),
     it.updatedAt ? row('Изменена', fmtDate(it.updatedAt)) : null,
   ].filter(Boolean)) // replaceChildren превращает null в текст «null», поэтому пустые элементы убираем
-  const sel = $('#d-status')
-  sel.replaceChildren(...state.statuses.map((s) => h('option', { value: s.key, text: s.label })))
-  sel.value = it.status
+  dStatusSel = siteSelect({
+    options: state.statuses.map((s) => ({ value: s.key, label: s.label })),
+    value: it.status,
+    ariaLabel: 'Статус заявки',
+    className: 'ss-status',
+  })
+  $('#d-status-slot').replaceChildren(dStatusSel.el)
   $('#d-note').value = it.note || ''
   $('#d-error').hidden = true
   $('#d-confirm').hidden = true
@@ -306,7 +607,7 @@ $('#detail-form').addEventListener('submit', async (e) => {
   const btn = $('#d-save')
   btn.disabled = true
   try {
-    await api(`/api/admin/applications/${id}`, { method: 'PATCH', body: { status: $('#d-status').value, note: $('#d-note').value } })
+    await api(`/api/admin/applications/${id}`, { method: 'PATCH', body: { status: dStatusSel.value, note: $('#d-note').value } })
     closeDetail()
     toast(`Заявка №${id} сохранена`)
     await refresh({ quiet: true })
@@ -368,8 +669,8 @@ const writeCollapsed = (set) => { try { localStorage.setItem(COLLAPSE_KEY, JSON.
 
 async function renderContent() {
   const { palette, sections, pages, deletedPages, letters, terms, tariffs, tariffIntro, intro, privacy } = state.contentTab
-  const colorOptions = () => palette.map((p) => h('option', { value: p.key, text: p.label }))
-  const hexOf = (key) => palette.find((p) => p.key === key)?.hex || '#2d4b46'
+  // палитра для своих дропдаунов: кружок-свотч слева от названия цвета
+  const colorOptions = () => palette.map((p) => ({ value: p.key, label: p.label, swatch: p.hex }))
 
   // подсказки к разделам, у которых есть особенности
   const PAGE_NOTES = {
@@ -411,11 +712,27 @@ async function renderContent() {
 
   // ── перетаскивание разделов: маркеры «до/после» на группах ──
   let dragKey = null
+  let dragWin = null // ключ и раздел перетаскиваемого окна-раздела
   const clearDropMarks = () => $('#tab-content').querySelectorAll('.drop-before, .drop-after').forEach((el) => el.classList.remove('drop-before', 'drop-after'))
   // слушатель на dragend живёт один — при перерисовке вкладки старый снимается
   if (dragendHandler) document.removeEventListener('dragend', dragendHandler)
   dragendHandler = clearDropMarks
   document.addEventListener('dragend', dragendHandler)
+
+  // ── перетаскивание окон-разделов внутри одного раздела страницы ──
+  // порядок окон на сайте = порядок ключей в sections, поэтому после drop отправляем
+  // полный порядок целиком — сервер пересобирает список атомарно
+  const moveWindow = async (key, targetKey, before) => {
+    const order = sections.map((x) => x.key).filter((k) => k !== key)
+    const at = order.indexOf(targetKey)
+    if (at < 0) return
+    order.splice(before ? at : at + 1, 0, key)
+    try {
+      await api('/api/admin/sections-order', { method: 'PUT', body: { order } })
+      toast('Порядок окон сохранён')
+      await loadContent()
+    } catch (ex) { fail(ex) }
+  }
 
   // ── одна карточка окна: добавление (s == null) или правка существующего окна-раздела ──
   // presetPage — раздел, у которого нажали «+ Добавить»; onCancel закрывает форму добавления
@@ -423,15 +740,27 @@ async function renderContent() {
     const isAdd = !s
     const err = h('p', { class: 'error', role: 'alert', hidden: '' })
     const title = h('input', { name: 'title', maxlength: '120', required: true, placeholder: isAdd ? 'Например: Ответы на частые вопросы' : undefined, value: s?.title || '' })
-    const color = h('select', { name: 'color', 'aria-label': 'Цвет окна' }, ...colorOptions())
-    color.value = palette.some((p) => p.key === s?.color) ? s?.color : palette[0].key
+    const color = siteSelect({ options: colorOptions(), value: palette.some((p) => p.key === s?.color) ? s?.color : palette[0].key, ariaLabel: 'Цвет окна' })
     // раздел, в котором живёт окно. Окно из удалённого раздела не переставляем:
     // сначала раздел нужно восстановить
     const inActive = isAdd || pages.some((x) => x.key === s.page)
-    const pageSel = inActive ? h('select', { name: 'page', 'aria-label': 'Раздел, в котором живёт окно' }, ...pages.map((p) => h('option', { value: p.key, text: p.title }))) : null
-    if (pageSel) pageSel.value = pages.some((x) => x.key === s?.page) ? s.page : (presetPage && pages.some((x) => x.key === presetPage) ? presetPage : pages[0]?.key)
-    const text = h('textarea', { name: 'text', rows: '5', required: true, placeholder: 'Каждая строка — отдельный абзац на сайте. Пустая строка пропускается.' })
-    text.value = s ? s.text.join('\n') : ''
+    const pageSel = inActive ? siteSelect({ options: pages.map((p) => ({ value: p.key, label: p.title })), value: pages.some((x) => x.key === s?.page) ? s.page : (presetPage && pages.some((x) => x.key === presetPage) ? presetPage : pages[0]?.key), ariaLabel: 'Раздел, в котором живёт окно' }) : null
+    const text = richEditor({
+      value: s ? s.text.join('\n') : '',
+      rows: 5,
+      placeholder: 'Каждая строка — отдельный абзац на сайте. Пустая строка пропускается.',
+      ariaLabel: 'Текст окна',
+    })
+    // исходное состояние — для «Вернуть как было» (отмена правок до сохранения)
+    const initial = { title: s?.title || '', color: color.value, page: pageSel ? pageSel.value : null, text: s ? s.text.join('\n') : '' }
+    const reset = () => {
+      title.value = initial.title
+      color.value = initial.color
+      if (pageSel) pageSel.value = initial.page
+      text.load(initial.text)
+      err.hidden = true
+      toast('Правки окна отменены — форма вернулась к сохранённому состоянию')
+    }
 
     const save = async (e) => {
       e.preventDefault()
@@ -439,7 +768,7 @@ async function renderContent() {
       btn.disabled = true
       err.hidden = true
       try {
-        const body = { title: title.value, color: color.value, text: text.value }
+        const body = { title: title.value, color: color.value, text: text.getValue() }
         if (pageSel) body.page = pageSel.value
         if (isAdd) {
           const res = await api('/api/admin/content', { method: 'POST', body })
@@ -481,7 +810,7 @@ async function renderContent() {
       )
     }
 
-    return h('form', { class: `card content-card${isAdd ? ' add' : ''}`, onsubmit: save },
+    const form = h('form', { class: `card content-card${isAdd ? ' add' : ''}`, onsubmit: save },
       h('div', { class: 'cc-head' },
         isAdd
           ? h('h2', { text: 'Новое окно-раздел' })
@@ -489,20 +818,62 @@ async function renderContent() {
       ),
       h('div', { class: 'cc-row' },
         h('label', null, 'Название', title),
-        h('label', null, 'Цвет окна', color),
-        pageSel ? h('label', null, 'Раздел', pageSel) : h('p', { class: 'hint muted', text: 'Раздел удалён с сайта — окно вернётся на место после его восстановления' }),
+        h('label', null, 'Цвет окна', color.el),
+        pageSel ? h('label', null, 'Раздел', pageSel.el) : h('p', { class: 'hint muted', text: 'Раздел удалён с сайта — окно вернётся на место после его восстановления' }),
       ),
-      h('label', null, 'Текст — каждая строка станет абзацем на сайте', text),
+      h('label', null, 'Текст — каждая строка станет абзацем на сайте', text.el),
       s?.key === 'video' ? h('p', { class: 'hint muted', text: 'Это окно показывает список видеофайлов из папки videos, поэтому текст не используется — применяются только название и цвет окна.' }) : null,
       err,
       h('div', { class: 'detail-actions' },
         h('button', { class: 'btn primary', type: 'submit', text: isAdd ? 'Добавить окно' : 'Сохранить' }),
+        !isAdd ? h('button', { class: 'btn', type: 'button', text: 'Вернуть как было', title: 'Отменить правки: вернуть сохранённые значения', onclick: reset }) : null,
         isAdd && onCancel ? h('button', { class: 'btn', type: 'button', text: 'Отмена', onclick: onCancel }) : null,
         h('span', { class: 'spacer' }),
         s && !s.builtin ? delBtn : h('span', { class: 'muted cc-builtin', text: s && s.builtin ? 'Зашитое на сайте окно: можно править, нельзя удалить' : '' }),
       ),
       confirmBox || null,
     )
+
+    // ── перетаскивание окна-раздела за ручку в шапке карточки: окна меняются местами внутри своего раздела ──
+    if (!isAdd) {
+      const grip = h('span', { class: 'cc-drag', draggable: 'true', role: 'button', tabindex: '0', title: 'Перетащите, чтобы поменять окна местами внутри раздела', 'aria-label': `Перетащить окно «${s.title}»` }, gripIcon('cc-drag-grip'))
+      form.querySelector('.cc-head').prepend(grip)
+      grip.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return
+        e.preventDefault()
+        // с клавиатуры окно шагает вверх/вниз среди окон своего раздела
+        const samePage = sections.filter((x) => x.page === s.page)
+        const i = samePage.findIndex((x) => x.key === s.key)
+        const target = samePage[i + (e.shiftKey ? -1 : 1)]
+        if (target) moveWindow(s.key, target.key, e.shiftKey)
+      })
+      grip.addEventListener('dragstart', (e) => {
+        dragWin = { key: s.key, page: s.page }
+        form.classList.add('is-dragging')
+        e.dataTransfer.effectAllowed = 'move'
+        try { e.dataTransfer.setData('text/plain', s.key) } catch { /* ignore */ }
+      })
+      grip.addEventListener('dragend', () => { dragWin = null; form.classList.remove('is-dragging'); clearDropMarks() })
+      form.addEventListener('dragover', (e) => {
+        if (!dragWin || dragWin.key === s.key || dragWin.page !== s.page) return
+        e.preventDefault()
+        e.dataTransfer.dropEffect = 'move'
+        const r = form.getBoundingClientRect()
+        const before = (e.clientY - r.top) < r.height / 2
+        clearDropMarks()
+        form.classList.add(before ? 'drop-before' : 'drop-after')
+      })
+      form.addEventListener('drop', (e) => {
+        if (!dragWin || dragWin.key === s.key || dragWin.page !== s.page) return
+        e.preventDefault()
+        const before = form.classList.contains('drop-before')
+        clearDropMarks()
+        const drag = dragWin
+        dragWin = null
+        moveWindow(drag.key, s.key, before)
+      })
+    }
+    return form
   }
 
   // ── кнопка «+ Добавить» на всю ширину внизу раздела ──
@@ -572,9 +943,9 @@ async function renderContent() {
         h('h3', { text: `Термины на букву «${letter}»` }),
         err,
         rows,
-        h('button', { class: 'btn', type: 'button', text: '+ Добавить термин', onclick: () => rows.append(makeRow({ term: '', text: '' })) }),
         h('div', { class: 'detail-actions' },
           h('button', { class: 'btn primary', type: 'button', text: 'Сохранить', onclick: save }),
+          h('button', { class: 'btn', type: 'button', text: 'Вернуть как было', title: 'Отменить правки: вернуть сохранённые термины', onclick: () => { rows.replaceChildren(...list.map((t) => makeRow(t))); err.hidden = true; toast('Правки отменены — термины вернулись к сохранённым') } }),
           h('button', { class: 'btn', type: 'button', text: 'Закрыть', onclick: () => { openLetter = null; editor.replaceChildren(); syncChips() } }),
         ),
       )
@@ -599,22 +970,41 @@ async function renderContent() {
     return box
   }
 
-  // ── тарифы: текст раздела, замена фото и карточки тарифов ──
+  // ── тарифы: единый текст раздела, текущее фото и карточки тарифов ──
   const tariffsBody = () => {
     const err = h('p', { class: 'error', role: 'alert', hidden: '' })
 
-    const text = h('textarea', { rows: '3', placeholder: 'Каждая строка — абзац.' })
-    text.value = tariffIntro.text.join('\n')
-    const listTitle = h('input', { value: tariffIntro.listTitle, maxlength: '120', 'aria-label': 'Заголовок списка' })
-    const list = h('textarea', { rows: '4', placeholder: 'Каждая строка — пункт списка.' })
-    list.value = tariffIntro.list.join('\n')
-    const outro = h('textarea', { rows: '2' })
-    outro.value = tariffIntro.outro.join('\n')
+    // текст раздела — один общий блок: абзацы и пункты списка «- …» правятся в одном поле
+    const initialText = tariffIntro.text.join('\n')
+    const text = richEditor({
+      value: initialText,
+      rows: 8,
+      placeholder: 'Каждая строка — абзац. Строка, начинающаяся с «- », — пункт списка.',
+      ariaLabel: 'Текст раздела «Тарифы»',
+    })
+    const resetIntro = () => {
+      text.load(initialText)
+      err.hidden = true
+      toast('Правки отменены — текст вернулся к сохранённому')
+    }
 
-    // фото раздела: загруженное хранится на сервере, иначе — картинка из сборки сайта
+    const saveIntro = async () => {
+      err.hidden = true
+      try {
+        await api('/api/admin/tariff-intro', { method: 'PUT', body: { text: text.getValue() } })
+        toast('Текст раздела «Тарифы» сохранён')
+        await loadContent()
+      } catch (ex) {
+        if (ex.status === 401) return
+        err.textContent = Object.values(ex.data?.fields || {}).join('. ') || ex.message
+        err.hidden = false
+      }
+    }
+
+    // фото раздела: показываем ТЕКУЩУЮ картинку — загруженную из панели или ту, что в сборке сайта
     const photoErr = h('p', { class: 'error', role: 'alert', hidden: '' })
-    const preview = h('img', { class: 'tg-photo', alt: 'Фото раздела «Тарифы»' })
-    if (tariffIntro.photo) preview.src = tariffIntro.photo
+    const preview = h('img', { class: 'tg-photo', alt: 'Текущее фото раздела «Тарифы»' })
+    preview.src = tariffIntro.photo || '/kids.webp'
     const file = h('input', { type: 'file', class: 'tg-file', accept: 'image/png,image/jpeg,image/webp,image/gif', 'aria-label': 'Заменить изображение' })
     file.addEventListener('change', async () => {
       const f = file.files && file.files[0]
@@ -635,34 +1025,32 @@ async function renderContent() {
       } finally { file.value = '' }
     })
 
-    const saveIntro = async () => {
-      err.hidden = true
-      try {
-        await api('/api/admin/tariff-intro', { method: 'PUT', body: { text: text.value, listTitle: listTitle.value, list: list.value, outro: outro.value } })
-        toast('Текст раздела «Тарифы» сохранён')
-        await loadContent()
-      } catch (ex) {
-        if (ex.status === 401) return
-        err.textContent = Object.values(ex.data?.fields || {}).join('. ') || ex.message
-        err.hidden = false
-      }
-    }
-
-    // карточка тарифа: название, цена, описание, пункты, плашка и цвет
+    // карточка тарифа: название, цена, описание, пункты, плашка и цвет + глаз (скрытие) и удаление
     const tariffForm = (t) => {
       const terr = h('p', { class: 'error', role: 'alert', hidden: '' })
       const title = h('input', { value: t.title, maxlength: '120', required: true, 'aria-label': 'Название тарифа' })
       const price = h('input', { type: 'number', min: '0', max: '1000000', step: '1', value: String(t.price), 'aria-label': 'Цена тарифа, ₽' })
       const descr = h('input', { value: t.intro, maxlength: '300', 'aria-label': 'Короткое описание' })
-      const items = h('textarea', { rows: '4', placeholder: 'Каждая строка — пункт.' })
-      items.value = t.items.join('\n')
+      const items = richEditor({ value: t.items.join('\n'), rows: 4, placeholder: 'Каждая строка — пункт.', ariaLabel: 'Пункты тарифа' })
       const badge = h('input', { value: t.badge || '', maxlength: '120', placeholder: 'Необязательная плашка на карточке', 'aria-label': 'Плашка' })
-      const color = h('select', { 'aria-label': 'Цвет карточки' }, ...colorOptions())
-      color.value = palette.some((p) => p.key === t.color) ? t.color : 'green'
+      const color = siteSelect({ options: colorOptions(), value: palette.some((p) => p.key === t.color) ? t.color : 'green', ariaLabel: 'Цвет карточки' })
+      const isHidden = t.hidden === true
+      // исходное состояние — для «Вернуть как было» (отмена правок до сохранения)
+      const initial = { title: t.title, price: String(t.price), intro: t.intro, items: t.items.join('\n'), badge: t.badge || '', color: color.value }
+      const reset = () => {
+        title.value = initial.title
+        price.value = initial.price
+        descr.value = initial.intro
+        items.load(initial.items)
+        badge.value = initial.badge
+        color.value = initial.color
+        terr.hidden = true
+        toast('Правки отменены — тариф вернулся к сохранённому')
+      }
       const save = async () => {
         terr.hidden = true
         try {
-          await api(`/api/admin/tariffs/${t.key}`, { method: 'PUT', body: { title: title.value, price: Number(price.value), intro: descr.value, items: items.value, badge: badge.value, color: color.value } })
+          await api(`/api/admin/tariffs/${t.key}`, { method: 'PUT', body: { title: title.value, price: Number(price.value), intro: descr.value, items: items.getValue(), badge: badge.value, color: color.value } })
           toast(`Тариф «${title.value.trim() || t.title}» сохранён`)
           await loadContent()
         } catch (ex) {
@@ -671,11 +1059,50 @@ async function renderContent() {
           terr.hidden = false
         }
       }
-      return h('form', { class: 'card tg-tariff', onsubmit: (e) => { e.preventDefault(); save() } },
+      // глаз: скрыть тариф с сайта (карточка и выбор в форме записи пропадают) или вернуть
+      const setHidden = async () => {
+        try {
+          await api(`/api/admin/tariffs/${t.key}`, { method: 'PUT', body: { hidden: !isHidden } })
+          toast(isHidden ? `Тариф «${t.title}» снова на сайте` : `Тариф «${t.title}» скрыт с сайта`)
+          await loadContent()
+        } catch (ex) {
+          if (ex.status === 401) return
+          terr.textContent = Object.values(ex.data?.fields || {})[0] || ex.message
+          terr.hidden = false
+        }
+      }
+      const eyeBtn = h('button', {
+        class: `tg-eye${isHidden ? ' is-off' : ''}`, type: 'button',
+        title: isHidden ? 'Вернуть тариф на сайт' : 'Скрыть тариф с сайта',
+        'aria-label': isHidden ? `Вернуть тариф «${t.title}» на сайт` : `Скрыть тариф «${t.title}» с сайта`,
+        onclick: setHidden,
+      }, eyeIcon(isHidden))
+      // удаление с подтверждением; последний тариф сервер не даст удалить
+      const yes = async () => {
+        try {
+          await api(`/api/admin/tariffs/${t.key}`, { method: 'DELETE' })
+          toast(`Тариф «${t.title}» удалён с сайта`)
+          await loadContent()
+        } catch (ex) {
+          if (ex.status === 401) return
+          terr.textContent = Object.values(ex.data?.fields || {})[0] || ex.message
+          terr.hidden = false
+          confirmBox.hidden = true
+          delBtn.hidden = false
+        }
+      }
+      const delBtn = h('button', { class: 'btn small danger', type: 'button', text: 'Удалить…', onclick: () => { confirmBox.hidden = false; delBtn.hidden = true; confirmBox.querySelector('.btn.danger').focus() } })
+      const confirmBox = h('div', { class: 'confirm tg-confirm', hidden: '' },
+        h('p', { text: `Тариф «${t.title}» исчезнет с сайта и из формы записи безвозвратно. Заявки это не затрагивает.` }),
+        h('button', { class: 'btn danger', type: 'button', text: 'Да, удалить', onclick: yes }),
+        h('button', { class: 'btn', type: 'button', text: 'Отмена', onclick: () => { confirmBox.hidden = true; delBtn.hidden = false } }),
+      )
+      return h('form', { class: `card tg-tariff${isHidden ? ' is-hidden' : ''}`, onsubmit: (e) => { e.preventDefault(); save() } },
         h('div', { class: 'tg-head' },
-          h('span', { class: 'pg-dot', style: `background:${hexOf(t.color)}` }),
           h('h3', { text: `Тариф «${t.title}»` }),
-          h('span', { class: 'cc-key', text: `#${t.key}` }),
+          h('span', { class: 'cc-key', text: `#${t.key}${t.builtin ? ' · зашитый' : ''}` }),
+          isHidden ? h('span', { class: 'pg-flag', text: 'Скрыт с сайта' }) : null,
+          h('span', { class: 'tg-ops' }, eyeBtn, delBtn),
         ),
         terr,
         h('div', { class: 'tg-grid' },
@@ -683,31 +1110,73 @@ async function renderContent() {
           h('label', null, 'Цена, ₽ (0 — «Бесплатно»)', price),
         ),
         h('label', null, 'Короткое описание', descr),
-        h('label', null, 'Пункты — каждая строка пункт на карточке', items),
+        h('label', null, 'Пункты — каждая строка пункт на карточке', items.el),
         h('div', { class: 'tg-grid' },
           h('label', null, 'Плашка (необязательно)', badge),
-          h('label', null, 'Цвет карточки', color),
+          h('label', null, 'Цвет карточки', color.el),
         ),
         h('div', { class: 'detail-actions' },
           h('button', { class: 'btn primary', type: 'submit', text: 'Сохранить тариф' }),
+          h('button', { class: 'btn', type: 'button', text: 'Вернуть как было', title: 'Отменить правки: вернуть сохранённые значения', onclick: reset }),
+        ),
+        confirmBox,
+      )
+    }
+
+    // «+ Добавить новый тариф» — на всю ширину, в одном стиле с «+ Добавить» и «Добавить раздел»
+    const addTariffBar = () => {
+      const aerr = h('p', { class: 'error', role: 'alert', hidden: '' })
+      const atitle = h('input', { maxlength: '120', required: true, placeholder: 'Например: Тариф для организаций', 'aria-label': 'Название тарифа' })
+      const aprice = h('input', { type: 'number', min: '0', max: '1000000', step: '1', value: '0', 'aria-label': 'Цена тарифа, ₽' })
+      const adescr = h('input', { maxlength: '300', required: true, placeholder: 'Короткое описание на карточке', 'aria-label': 'Короткое описание' })
+      const aitems = richEditor({ value: '', rows: 3, placeholder: 'Каждая строка — пункт на карточке.', ariaLabel: 'Пункты тарифа' })
+      const abadge = h('input', { maxlength: '120', placeholder: 'Необязательная плашка на карточке', 'aria-label': 'Плашка' })
+      const acolor = siteSelect({ options: colorOptions(), value: 'mint', ariaLabel: 'Цвет карточки' })
+      const btn = h('button', { class: 'add-window', type: 'button', text: '+ Добавить новый тариф' })
+      const cancel = () => { form.hidden = true; btn.hidden = false }
+      const form = h('form', { class: 'card add-section-form', hidden: '' },
+        h('h2', { text: 'Новый тариф' }),
+        aerr,
+        h('div', { class: 'tg-grid' },
+          h('label', null, 'Название', atitle),
+          h('label', null, 'Цена, ₽ (0 — «Бесплатно»)', aprice),
+        ),
+        h('div', { class: 'tg-grid' },
+          h('label', null, 'Цвет карточки', acolor.el),
+          h('label', null, 'Плашка (необязательно)', abadge),
+        ),
+        h('label', null, 'Короткое описание', adescr),
+        h('label', null, 'Пункты — каждая строка пункт на карточке', aitems.el),
+        h('div', { class: 'detail-actions' },
+          h('button', { class: 'btn primary', type: 'submit', text: 'Создать тариф' }),
+          h('button', { class: 'btn', type: 'button', text: 'Отмена', onclick: cancel }),
         ),
       )
+      btn.addEventListener('click', () => { form.hidden = false; btn.hidden = true; atitle.focus() })
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault()
+        aerr.hidden = true
+        try {
+          const res = await api('/api/admin/tariffs', { method: 'POST', body: { title: atitle.value, price: Number(aprice.value), intro: adescr.value, items: aitems.getValue(), badge: abadge.value, color: acolor.value } })
+          toast(`Тариф «${res.tariff.title}» добавлен — карточка уже на сайте`)
+          await loadContent()
+        } catch (ex) {
+          if (ex.status === 401) return
+          aerr.textContent = Object.values(ex.data?.fields || {})[0] || ex.message
+          aerr.hidden = false
+        }
+      })
+      return h('div', { class: 'add-tariff-bar' }, btn, form)
     }
 
     return h('div', { class: 'tg-wrap' },
       h('form', { class: 'card tg-intro', onsubmit: (e) => { e.preventDefault(); saveIntro() } },
         h('h3', { text: 'Текст раздела' }),
+        h('p', { class: 'hint muted', text: 'Один блок на весь раздел: каждая строка — абзац, строка, начинающаяся с «- », — пункт списка. Выделите часть строки и примените оформление кнопками над полем.' }),
         err,
-        h('label', null, 'Вступление', text),
-        h('div', { class: 'tg-grid' },
-          h('label', null, 'Заголовок списка', listTitle),
-          h('label', null, 'Заключение', outro),
-        ),
-        h('label', null, 'Пункты списка — каждая строка пункт; **жирный** выделяется на сайте', list),
+        text.el,
         h('div', { class: 'tg-photo-box' },
-          tariffIntro.photo
-            ? h('p', { class: 'hint muted', text: 'Загруженное фото показывается в разделе вместо картинки сайта.' })
-            : h('p', { class: 'hint muted', text: 'Сейчас на сайте — картинка из сборки. Загрузите свою, чтобы заменить её.' }),
+          h('p', { class: 'hint muted', text: tariffIntro.photo ? 'Текущее фото — загруженное, оно показывается в разделе вместо картинки сайта.' : 'Текущее фото — картинка из сборки сайта. Загрузите свою, чтобы заменить её.' }),
           preview,
           photoErr,
           h('div', { class: 'tg-photo-actions' },
@@ -717,8 +1186,17 @@ async function renderContent() {
             } }) : null,
           ),
         ),
-        h('div', { class: 'detail-actions' }, h('button', { class: 'btn primary', type: 'submit', text: 'Сохранить текст' })),
+        h('div', { class: 'detail-actions' },
+          h('button', { class: 'btn primary', type: 'submit', text: 'Сохранить текст' }),
+          h('button', { class: 'btn', type: 'button', text: 'Вернуть как было', title: 'Отменить правки: вернуть сохранённый текст', onclick: resetIntro }),
+        ),
       ),
+      // надпись «Тарифы» перед карточками и кнопка добавления — в едином стиле
+      h('div', { class: 'tg-title' },
+        h('h2', { text: 'Тарифы' }),
+        h('span', { class: 'cc-key', text: 'карточки на сайте и цены, по которым принимаются заявки' }),
+      ),
+      addTariffBar(),
       ...tariffs.map((t) => tariffForm(t)),
     )
   }
@@ -726,15 +1204,21 @@ async function renderContent() {
   // ── вступление: блок перед «Родителям» (текст под афишей и рядом с фотографиями) ──
   const introCard = () => {
     const err = h('p', { class: 'error', role: 'alert', hidden: '' })
-    const hero = h('textarea', { rows: '9', placeholder: 'Каждая строка — абзац.' })
-    hero.value = intro.hero.join('\n')
-    const promo = h('textarea', { rows: '3' })
-    promo.value = intro.promo.join('\n')
+    const initialHero = intro.hero.join('\n')
+    const initialPromo = intro.promo.join('\n')
+    const hero = richEditor({ value: initialHero, rows: 9, placeholder: 'Каждая строка — абзац.', ariaLabel: 'Вступление под афишей', leadStars: true })
+    const promo = richEditor({ value: initialPromo, rows: 3, ariaLabel: 'Текст рядом с фотографиями', leadStars: true })
+    const reset = () => {
+      hero.load(initialHero)
+      promo.load(initialPromo)
+      err.hidden = true
+      toast('Правки отменены — блок вернулся к сохранённому')
+    }
     const save = async (e) => {
       e.preventDefault()
       err.hidden = true
       try {
-        await api('/api/admin/intro', { method: 'PUT', body: { hero: hero.value, promo: promo.value } })
+        await api('/api/admin/intro', { method: 'PUT', body: { hero: hero.getValue(), promo: promo.getValue() } })
         toast('Блок перед «Родителям» сохранён')
         await loadContent()
       } catch (ex) {
@@ -745,24 +1229,26 @@ async function renderContent() {
     }
     return h('form', { class: 'card intro-card', onsubmit: save },
       h('div', { class: 'cc-head' }, h('h2', { text: 'Блок перед «Родителям»' })),
-      h('p', { class: 'hint muted', text: 'Это вступление под афишей в начале страницы и текст рядом с фотографиями. Часть строки между ** ** выделится цветом — как «Сезонный трек «Свой ориентир»».' }),
+      h('p', { class: 'hint muted', text: 'Это вступление под афишей в начале страницы и текст рядом с фотографиями. Выделите часть строки и примените жирный, курсив, шрифт или цвет кнопками над полем.' }),
       err,
       h('div', { class: 'in-grid' },
-        h('label', null, 'Вступление под афишей', hero),
-        h('label', null, 'Текст рядом с фотографиями', promo),
+        h('label', null, 'Вступление под афишей', hero.el),
+        h('label', null, 'Текст рядом с фотографиями', promo.el),
       ),
-      h('div', { class: 'detail-actions' }, h('button', { class: 'btn primary', type: 'submit', text: 'Сохранить' })),
+      h('div', { class: 'detail-actions' },
+        h('button', { class: 'btn primary', type: 'submit', text: 'Сохранить' }),
+        h('button', { class: 'btn', type: 'button', text: 'Вернуть как было', title: 'Отменить правки: вернуть сохранённый текст', onclick: reset }),
+      ),
     )
   }
 
-  // ── «Добавить раздел»: кнопка наверху вкладки вместо блока «Дополнительные разделы» ──
+  // ── «Добавить раздел»: кнопка на всю ширину — такая же, как «+ Добавить» внутри разделов ──
   const addSectionBar = () => {
     const err = h('p', { class: 'error', role: 'alert', hidden: '' })
     const title = h('input', { maxlength: '120', required: true, placeholder: 'Например: Родительский клуб', 'aria-label': 'Название раздела' })
-    const color = h('select', { 'aria-label': 'Цвет раздела' }, ...colorOptions())
-    color.value = 'mint'
+    const color = siteSelect({ options: colorOptions(), value: 'mint', ariaLabel: 'Цвет раздела' })
     const key = h('input', { maxlength: '32', placeholder: 'например: club (необязательно)', 'aria-label': 'Ключ раздела', autocapitalize: 'none', spellcheck: 'false' })
-    const btn = h('button', { class: 'btn primary add-section', type: 'button', text: 'Добавить раздел' })
+    const btn = h('button', { class: 'add-window add-section', type: 'button', text: '+ Добавить раздел' })
     const cancel = () => { form.hidden = true; btn.hidden = false }
     const form = h('form', { class: 'card add-section-form', hidden: '' },
       h('h2', { text: 'Новый раздел' }),
@@ -770,7 +1256,7 @@ async function renderContent() {
       err,
       h('div', { class: 'as-grid' },
         h('label', null, 'Название', title),
-        h('label', null, 'Цвет', color),
+        h('label', null, 'Цвет', color.el),
         h('label', null, 'Ключ (адрес)', key),
       ),
       h('div', { class: 'detail-actions' },
@@ -816,6 +1302,13 @@ async function renderContent() {
       return row
     }
     list.forEach((s, i) => rows.append(makeRow(s, i)))
+    // вернуть исходные пункты — «Вернуть как было»
+    const reset = () => {
+      lead.value = privacy.lead
+      rows.replaceChildren(...list.map((s, i) => makeRow(s, i)))
+      err.hidden = true
+      toast('Правки отменены — политика вернулась к сохранённой')
+    }
 
     const save = async (e) => {
       e.preventDefault()
@@ -845,7 +1338,10 @@ async function renderContent() {
       h('label', null, 'Подзаголовок', lead),
       rows,
       h('button', { class: 'btn', type: 'button', text: '+ Добавить пункт', onclick: () => rows.append(makeRow({ h: '', p: [] }, rows.children.length)) }),
-      h('div', { class: 'detail-actions' }, h('button', { class: 'btn primary', type: 'submit', text: 'Сохранить политику' })),
+      h('div', { class: 'detail-actions' },
+        h('button', { class: 'btn primary', type: 'submit', text: 'Сохранить политику' }),
+        h('button', { class: 'btn', type: 'button', text: 'Вернуть как было', title: 'Отменить правки: вернуть сохранённую политику', onclick: reset }),
+      ),
     )
   }
 
@@ -858,8 +1354,8 @@ async function renderContent() {
     const collapsed = readCollapsed()
     let isCollapsed = deleted ? false : collapsed.has(p.key)
 
-    const chevron = h('span', { class: 'pg-chevron', 'aria-hidden': 'true' },
-      h('span', { text: '▾' }))
+    // кнопка «свернуть/развернуть» — справа в шапке, круглая, с шевроном сайта
+    const chevron = h('span', { class: 'pg-chevron', 'aria-hidden': 'true' }, chevronIcon())
     const toggle = h('button', { class: 'pg-toggle', type: 'button', title: isCollapsed ? 'Развернуть раздел' : 'Свернуть раздел', 'aria-label': `Свернуть или развернуть раздел «${p.title}»` }, chevron)
 
     const body = h('div', { class: 'pg-windows' })
@@ -878,12 +1374,13 @@ async function renderContent() {
     })
 
     let confirmBox = null
+    // без квадратика-свотча: он выглядел как неактивный чекбокс; цвет раздела виден на сайте и в окнах
     const head = h('div', { class: 'pg-head' },
-      h('span', { class: 'pg-dot', style: `background:${p.hex}` }),
       h('h2', { text: p.title }),
       h('span', { class: 'pg-key', text: p.custom ? `#${p.key} · свой` : `#${p.key}` }),
       deleted ? h('span', { class: 'pg-flag is-deleted', text: 'Удалён с сайта' }) : p.hidden ? h('span', { class: 'pg-flag', text: 'Скрыт с сайта' }) : null,
       ops,
+      toggle,
     )
 
     function startRename() {
@@ -939,7 +1436,6 @@ async function renderContent() {
       confirmBox.querySelector('.btn.danger').focus()
     }
 
-    ops.append(toggle)
     if (deleted) {
       ops.append(h('button', { class: 'btn small', type: 'button', text: 'Восстановить на сайт', onclick: () => restorePage(p) }))
     } else {
@@ -950,16 +1446,15 @@ async function renderContent() {
         h('button', { class: 'btn small', type: 'button', 'aria-label': 'Переместить раздел ниже', title: 'Переместить ниже', text: '↓', disabled: i < 0 || i >= pages.length - 1 || null, onclick: () => movePage(p.key, 1) }),
         h('button', { class: 'btn small', type: 'button', text: 'Переименовать', onclick: startRename }),
         p.custom ? h('button', { class: 'btn small', type: 'button', text: 'Цвет', title: 'Перекрасить значок и пункт меню', onclick: () => {
-          const sel = h('select', { 'aria-label': 'Цвет раздела' }, ...colorOptions())
-          sel.value = palette.find((x) => x.hex === p.hex)?.key || 'mint'
-          const pop = h('span', { class: 'pg-color-pop' }, sel,
+          const sel = siteSelect({ options: colorOptions(), value: palette.find((x) => x.hex === p.hex)?.key || 'mint', ariaLabel: 'Цвет раздела' })
+          const pop = h('span', { class: 'pg-color-pop' }, sel.el,
             h('button', { class: 'btn small primary', type: 'button', text: 'ОК', onclick: async () => {
               try { await api(`/api/admin/pages/${p.key}`, { method: 'PUT', body: { color: sel.value } }); toast(`Раздел «${p.title}» перекрашен`); await loadContent() } catch (ex) { fail(ex) }
             } }),
             h('button', { class: 'btn small', type: 'button', text: 'Отмена', onclick: () => pop.remove() }),
           )
           ops.append(pop)
-          sel.focus()
+          sel.el.querySelector('button').focus()
         } }) : null,
         h('button', { class: 'btn small danger', type: 'button', text: 'Удалить…', onclick: showDelete }),
       ].filter(Boolean))
@@ -981,7 +1476,7 @@ async function renderContent() {
 
     // перетаскивание: ручка слева от названия; после dropping — порядок сохраняется на сервере
     if (!deleted) {
-      const handle = h('span', { class: 'pg-drag', role: 'button', tabindex: '0', title: 'Перетащите, чтобы поменять разделы местами', 'aria-label': `Перетащить раздел «${p.title}» — или используйте кнопки ↑ и ↓` }, h('span', { class: 'pg-drag-grip', 'aria-hidden': 'true', text: '⠿' }))
+      const handle = h('span', { class: 'pg-drag', draggable: 'true', role: 'button', tabindex: '0', title: 'Перетащите, чтобы поменять разделы местами', 'aria-label': `Перетащить раздел «${p.title}» — или используйте кнопки ↑ и ↓` }, h('span', { class: 'pg-drag-grip', 'aria-hidden': 'true', text: '⠿' }))
       head.prepend(handle)
       handle.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); movePage(p.key, e.shiftKey ? -1 : 1) }
