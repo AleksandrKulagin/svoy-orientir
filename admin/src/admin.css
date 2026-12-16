@@ -1975,11 +1975,13 @@ dialog::backdrop {
   min-height: 40px;
 }
 
-/* кнопка удаления — во всю высоту строки: когда описание выросло, кнопка тянется вместе с ним */
+/* кнопка удаления — всегда круглая: высоту строки задаёт описание термина,
+   но сама кнопка не вытягивается и не зависит от размеров соседних полей */
 .gl-row .btn-icon {
-  align-self: stretch;
-  height: auto;
+  align-self: start;
   width: 38px;
+  height: 38px;
+  border-radius: 50%;
 }
 
 /* ───── Тарифы: текст раздела, фото и карточки ───── */
@@ -2521,12 +2523,7 @@ html.is-filedrag .imgdrop:not(.is-busy):not(.is-done) .imgdrop-zone {
     justify-self: start;
   }
 
-  .gl-row .btn-icon {
-    justify-self: start;
-    height: 30px;
-    width: 32px;
-    align-self: auto;
-  }
+  .gl-row .btn-icon { justify-self: start; }
 
   .pr-row-head {
     flex-wrap: wrap;
