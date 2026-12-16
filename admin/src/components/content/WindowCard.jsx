@@ -15,6 +15,7 @@ import { startGhostDrag } from './dragGhost.js'
 export default function WindowCard({ section, presetPage, pages, palette, sections, pageWindowKeys, applyWindowOrder, onSaved, onCancel, autoFocusTitle, dragStart, dragEnd, dragOver, dropWindow, dropMark }) {
   const toast = useToast()
   const isAdd = !section
+  const isMicro = section?.key === 'micro'
   const [title, setTitle] = useState(section?.title || '')
   const [color, setColor] = useState(palette.some((p) => p.key === section?.color) ? section.color : palette[0].key)
   // раздел, в котором живёт окно. Окно из удалённого раздела не переставляем: сначала раздел нужно восстановить
@@ -153,10 +154,11 @@ export default function WindowCard({ section, presetPage, pages, palette, sectio
           : <p className="hint muted">Раздел удалён с сайта — окно вернётся на место после его восстановления</p>}
       </div>
       <div className="field">
-        <span className="field-label">Текст — каждая строка станет абзацем на сайте</span>
-        <RichEditor ref={textRef} lists fx="window" value={initial.text} rows={5} placeholder="Каждая строка — отдельный абзац на сайте. Пустая строка пропускается." ariaLabel="Текст окна" onInput={isAdd ? undefined : () => setTick((t) => t + 1)} />
+        <span className="field-label">{isMicro ? 'Диагностические блоки — задания и карточки' : 'Текст — каждая строка станет абзацем на сайте'}</span>
+        <RichEditor ref={textRef} lists fx="window" value={initial.text} rows={5} placeholder={isMicro ? 'Название пробы — «1. …», затем строки «Исходное положение: …», «Действие: …», «Отметьте: …».' : 'Каждая строка — отдельный абзац на сайте. Пустая строка пропускается.'} ariaLabel="Текст окна" onInput={isAdd ? undefined : () => setTick((t) => t + 1)} />
       </div>
       {section?.key === 'video' && <p className="hint muted">Это окно показывает список видеофайлов из папки videos, поэтому текст не используется — применяются только название и цвет окна.</p>}
+      {isMicro && <p className="hint muted">Строки складываются в колоду карточек: «Подготовьте: …» — инструменты, «1. Название» — новая проба, «Исходное положение: …» — красная карточка, «Действие: …» — зелёная, «Отметьте: …» — что наблюдать. Строки до первой пробы — заголовок. Без строк с пробами текст показывается как обычные абзацы.</p>}
       {error && <p className="error" role="alert">{error}</p>}
       <div className="detail-actions">
         <button className="btn primary" type="submit" disabled={busy}>{isAdd ? 'Добавить окно' : 'Сохранить'}</button>

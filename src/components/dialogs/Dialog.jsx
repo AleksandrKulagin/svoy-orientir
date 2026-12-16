@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import FolderWindow from './FolderWindow.jsx'
+import DiagnosticDeck from './DiagnosticDeck.jsx'
 import VideoPlayer, { fmt } from './VideoPlayer.jsx'
 import { SECTIONS, TERMS, VIDEOS, GLOSSARY_COLOR } from '../../content.js'
 import { renderBlocks } from '../../rich.jsx'
+import { parseDiagnostics } from '../../../shared/diagnostics.js'
 
 const Play = ({ size }) => (
   <svg className="play-ico" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
@@ -135,6 +137,17 @@ export default function Dialog({ data, sections = SECTIONS, terms: glossary = TE
   const section = sections[data.id] || SECTIONS[data.id]
   const terms = isLetter ? glossary[data.letter] || [] : []
   if (!isLetter && !section) return null // раздел удалён из панели, пока окно было закрыто
+
+  // «Микрошаги к самостоятельности»: строки-пробы превращаются в колоду карточек
+  // (красная — исходное положение, зелёная — действие). Обычный текст показывается как раньше.
+  const diagnostics = !isLetter && data.id === 'micro' ? parseDiagnostics(section.text) : null
+  if (diagnostics?.tasks.length) {
+    return (
+      <FolderWindow title={section.title} color={section.color} panelClass="diag-panel" onClose={onClose}>
+        <DiagnosticDeck text={section.text} />
+      </FolderWindow>
+    )
+  }
 
   const body = isLetter ? (
     terms.length ? (

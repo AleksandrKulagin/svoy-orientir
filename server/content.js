@@ -9,6 +9,7 @@
 import fs from 'node:fs'
 import fsp from 'node:fs/promises'
 import path from 'node:path'
+import { MICRO_DIAGNOSTICS_LINES } from '../shared/diagnostics.js'
 
 // Палитра: тёмные цвета сайта, на которых белый текст читается. Ключи хранятся
 // в файле; hex видит сайт. Значками палитры красят окна, разделы и тарифы.
@@ -61,7 +62,7 @@ const DEFAULTS = {
   myths: { title: 'Мифы про неговорящих', color: 'cactus', text: [SOON], page: 'parents' },
   diag: { title: 'Входной диагностический тест', color: 'green', text: [SOON], page: 'specialists' },
   cases: { title: 'Клинические кейсы', color: 'green', text: [SOON], page: 'specialists' },
-  micro: { title: 'Микрошаги к самостоятельности', color: 'red', text: [SOON], page: 'handy' },
+  micro: { title: 'Микрошаги к самостоятельности', color: 'red', text: [...MICRO_DIAGNOSTICS_LINES], page: 'handy' },
   video: { title: 'Видео', color: 'red', text: ['Видеоматериалы скоро появятся здесь.'], page: 'handy' },
 }
 

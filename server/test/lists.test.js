@@ -2,6 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { listKind } from '../../shared/lists.js'
+import { MICRO_DIAGNOSTICS_LINES, parseDiagnostics } from '../../shared/diagnostics.js'
 import { startApp } from './helpers.js'
 
 test('маркеры: точки, тире, цифры распознаются, остальное — обычные строки', () => {
@@ -20,6 +21,29 @@ test('маркеры: обычный текст списком не считае
     assert.equal(listKind(line), null, JSON.stringify(line))
   }
   assert.equal(listKind(undefined), null)
+})
+
+test('диагностические блоки: строки микрошагов разбираются в пять проб с карточками', () => {
+  const d = parseDiagnostics(MICRO_DIAGNOSTICS_LINES)
+  assert.equal(d.kicker, 'Домашние пробы')
+  assert.equal(d.title, '«Физические возможности»')
+  assert.match(d.prep, /мягкий мяч/)
+  assert.equal(d.notes.length, 1)
+  assert.match(d.notes[0], /папке «Видео»/)
+  assert.deepEqual(d.tasks.map((t) => t.n), [1, 2, 3, 4, 5])
+  assert.equal(d.tasks[0].title, 'Фиксация взгляда и поворот головы')
+  assert.match(d.tasks[0].position, /^ребёнок удобно сидит/)
+  assert.match(d.tasks[0].action, /^медленно перемещайте/)
+  assert.match(d.tasks[0].note, /^фиксирует ли взгляд/)
+  assert.equal(d.tasks[2].note, '')
+  assert.equal(d.tasks[3].title, 'Действие двумя руками')
+  assert.ok(d.tasks.every((t) => t.position && t.action), 'у каждой пробы есть красная и зелёная карточки')
+})
+
+test('диагностические блоки: обычный текст окна остаётся обычным текстом', () => {
+  const d = parseDiagnostics(['Материалы раздела готовятся — скоро они появятся здесь.'])
+  assert.equal(d.tasks.length, 0)
+  assert.equal(d.title, 'Материалы раздела готовятся — скоро они появятся здесь.')
 })
 
 async function login(s) {

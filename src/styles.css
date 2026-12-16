@@ -4572,3 +4572,521 @@ ol.rl {
     margin-bottom: 0;
   }
 }
+
+/* ==========================================================================
+   «Микрошаги к самостоятельности»: диагностические блоки-пробы
+   ==========================================================================
+   Окно показывает колоду карточек. У каждой пробы две обычные прямоугольные
+   карточки: бордовая — «Исходное положение», зелёная — «Действие». При смене
+   пробы карточки плавно «сдаются» из колоды (слева и справа), а кнопка
+   «Перетасовать колоду» сначала собирает их обратно и тасует колоду.
+   Цвета карточек — фирменные цвета сайта: red #6a1420 и cactus #47743a. */
+.opanel.diag-panel {
+  background: #fbf8f2;
+  /* карточки во время «сдачи» выезжают из колоды за пределы сетки — не даём им
+     появляться горизонтальной прокрутке; по вертикали окно по-прежнему прокручивается */
+  overflow-x: hidden;
+}
+
+.diag {
+  --diag-red: #6a1420;
+  --diag-green: #47743a;
+  --diag-cream: #fff8ef;
+  --diag-ink: #264641;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 26px 28px 24px;
+  color: var(--ink);
+  background:
+    radial-gradient(circle at 92% 0, rgba(225, 240, 235, .95), transparent 32%),
+    linear-gradient(180deg, #fbf8f2 0%, #f7f2e9 100%);
+}
+
+.diag-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding-right: 46px; /* не наезжаем на круглую кнопку закрытия окна */
+}
+
+.diag-heading {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.diag-kicker {
+  margin: 0;
+  font: 700 1rem/1.2 var(--font-accent);
+  color: #7a5a1f;
+}
+
+.diag-title {
+  margin: 0;
+  font: 700 clamp(1.55rem, 2.3vw, 2.05rem)/1.15 var(--font-accent);
+  color: var(--diag-ink);
+  text-wrap: balance;
+}
+
+.diag-counter {
+  flex: none;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 7px 14px;
+  border: 1px solid #d9d2c2;
+  border-radius: 999px;
+  background: #fff;
+  color: #526760;
+  font: 600 .82rem/1.2 var(--font-main);
+  white-space: nowrap;
+  box-shadow: 0 4px 12px -10px rgba(38, 70, 65, .3);
+}
+
+.diag-counter strong {
+  margin-left: 2px;
+  font-size: 1.15rem;
+  color: var(--diag-ink);
+}
+
+.diag-intro {
+  display: grid;
+  gap: 8px;
+}
+
+.diag-prep {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid #e3d5bd;
+  border-radius: 14px;
+  background: #f3eadb;
+  color: #4b3c27;
+  font-size: .95rem;
+  line-height: 1.45;
+}
+
+.diag-prep-label {
+  flex: none;
+  font: 800 .72rem/1.35 var(--font-main);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: #7a5a1f;
+}
+
+.diag-prep-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.diag-ref {
+  margin: 0;
+  padding: 9px 14px;
+  border-radius: 12px;
+  background: var(--mint);
+  color: #205e56;
+  font-size: .88rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.diag-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.diag-top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+/* маленькая декоративная колода слева от названия пробы */
+.diag-stack {
+  position: relative;
+  flex: none;
+  width: 62px;
+  height: 44px;
+  margin-inline: 4px 2px;
+}
+
+.diag-stack span {
+  position: absolute;
+  inset: 0;
+  display: block;
+  border: 1px solid rgba(255, 255, 255, .18);
+  border-radius: 10px;
+  box-shadow: 0 5px 12px -8px rgba(38, 70, 65, .45);
+  transform-origin: 50% 70%;
+}
+
+.diag-stack span:nth-child(1) {
+  --dx: -8px;
+  --dy: 0px;
+  --dr: -8deg;
+  background: var(--diag-red);
+  transform: translate(var(--dx), var(--dy)) rotate(var(--dr));
+}
+
+.diag-stack span:nth-child(2) {
+  --dx: 8px;
+  --dy: 0px;
+  --dr: 8deg;
+  background: var(--diag-green);
+  transform: translate(var(--dx), var(--dy)) rotate(var(--dr));
+}
+
+.diag-stack span:nth-child(3) {
+  --dx: 0px;
+  --dy: 4px;
+  --dr: 0deg;
+  z-index: 1;
+  background: linear-gradient(135deg, var(--diag-red) 0 49%, var(--diag-green) 51% 100%);
+  box-shadow: 0 8px 14px -8px rgba(38, 70, 65, .5);
+  transform: translate(var(--dx), var(--dy)) rotate(var(--dr));
+}
+
+.diag-task {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  animation: diag-title-in .32s ease both;
+}
+
+.diag-task-num {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--diag-ink);
+  color: #fff;
+  font: 800 1rem/1 var(--font-main);
+}
+
+.diag-task-title {
+  margin: 0;
+  font: 700 clamp(1.15rem, 1.75vw, 1.45rem)/1.22 var(--font-main);
+  color: var(--diag-ink);
+  overflow-wrap: anywhere;
+}
+
+.diag-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  align-items: stretch;
+}
+
+.diag-card {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 190px;
+  padding: 20px 22px 22px;
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 16px;
+  color: var(--diag-cream);
+  overflow-wrap: anywhere;
+  box-shadow: 0 18px 34px -22px rgba(38, 70, 65, .55);
+}
+
+.diag-card--pos {
+  background: linear-gradient(140deg, #7e1d2c 0%, var(--diag-red) 55%, #57101a 100%);
+  animation: diag-deal-pos .72s cubic-bezier(.22, .9, .3, 1) both;
+}
+
+.diag-card--act {
+  background: linear-gradient(140deg, #588b49 0%, var(--diag-green) 55%, #3a6030 100%);
+  animation: diag-deal-act .72s cubic-bezier(.22, .9, .3, 1) .07s both;
+}
+
+.diag-card-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font: 700 .82rem/1.2 var(--font-main);
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  color: rgba(255, 248, 239, .88);
+}
+
+.diag-card-label::before {
+  content: "";
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  background: currentColor;
+  opacity: .8;
+  transform: rotate(45deg);
+}
+
+.diag-card-text {
+  margin: 0;
+  font: 600 clamp(1.04rem, 1.45vw, 1.22rem)/1.42 var(--font-main);
+  color: var(--diag-cream);
+  text-wrap: pretty;
+}
+
+.diag-observe {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin: 0;
+  padding: 11px 14px;
+  border: 1px solid #ddd7c8;
+  border-radius: 12px;
+  background: #fff;
+  color: #3f514b;
+  font-size: .94rem;
+  line-height: 1.45;
+  animation: diag-fade-up .36s ease .14s both;
+}
+
+.diag-observe-label {
+  flex: none;
+  font: 800 .72rem/1.35 var(--font-main);
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  color: var(--mint-ink);
+}
+
+.diag-observe p {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.diag-controls {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 10px;
+  margin-top: 2px;
+}
+
+.diag-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 10px 20px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--mint);
+  color: var(--mint-ink);
+  font: 700 .92rem/1.2 var(--font-main);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color .2s ease, color .2s ease, filter .15s ease, transform .15s ease, opacity .2s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.diag-btn svg {
+  flex: none;
+  display: block;
+}
+
+.diag-btn--prev { justify-self: start; }
+.diag-btn--next { justify-self: end; }
+.diag-btn--shuffle { justify-self: center; background: var(--btn); color: #fff; }
+
+@media (hover: hover) and (pointer: fine) {
+  .diag-btn:not(:disabled):hover {
+    background: var(--btn);
+    color: #fff;
+    filter: brightness(1.1);
+  }
+}
+
+.diag-btn:not(:disabled):active { transform: scale(.97); }
+.diag-btn:focus-visible { outline: 3px solid var(--btn); outline-offset: 3px; }
+.diag-btn:disabled { opacity: .45; cursor: default; }
+
+.diag-progress {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+
+.diag-progress span {
+  width: 26px;
+  height: 5px;
+  border-radius: 999px;
+  background: #ded5c5;
+  transition: width .25s ease, background-color .25s ease;
+}
+
+.diag-progress span.is-on {
+  width: 38px;
+  background: var(--btn);
+}
+
+/* «Перетасовать колоду»: карточки собираются обратно, колода тасуется */
+.diag.is-shuffling .diag-cards {
+  animation: diag-gather .32s cubic-bezier(.4, 0, .8, 1) both;
+  pointer-events: none;
+}
+
+.diag.is-shuffling .diag-stack span {
+  animation: diag-riffle .52s ease-in-out both;
+}
+
+.diag.is-shuffling .diag-stack span:nth-child(1) { animation-delay: 0s; }
+.diag.is-shuffling .diag-stack span:nth-child(2) { animation-delay: .06s; }
+.diag.is-shuffling .diag-stack span:nth-child(3) { animation-delay: .02s; }
+
+@keyframes diag-deal-pos {
+  0% {
+    opacity: 0;
+    transform: translate(64%, -16%) rotate(-10deg) scale(.72);
+  }
+  45% { opacity: 1; }
+  100% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0) scale(1);
+  }
+}
+
+@keyframes diag-deal-act {
+  0% {
+    opacity: 0;
+    transform: translate(-64%, -10%) rotate(10deg) scale(.72);
+  }
+  45% { opacity: 1; }
+  100% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0) scale(1);
+  }
+}
+
+@keyframes diag-title-in {
+  from {
+    opacity: .2;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes diag-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes diag-gather {
+  60% { opacity: .9; }
+  100% {
+    opacity: 0;
+    transform: translateY(-6px) scale(.78);
+  }
+}
+
+@keyframes diag-riffle {
+  0%, 100% { transform: translate(var(--dx), var(--dy)) rotate(var(--dr)); }
+  30% { transform: translate(calc(var(--dx) - 14px), calc(var(--dy) - 8px)) rotate(calc(var(--dr) - 10deg)); }
+  62% { transform: translate(calc(var(--dx) + 12px), calc(var(--dy) + 4px)) rotate(calc(var(--dr) + 12deg)); }
+}
+
+@media (max-width: 760px) {
+  .diag {
+    gap: 14px;
+    padding: 20px 18px 22px;
+  }
+
+  .diag-head {
+    padding-right: 44px;
+  }
+
+  .diag-title {
+    font-size: 1.55rem;
+  }
+
+  .diag-counter {
+    padding: 5px 11px;
+    font-size: .76rem;
+  }
+
+  .diag-cards {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .diag-card {
+    min-height: 0;
+    gap: 8px;
+    padding: 16px 18px 18px;
+  }
+
+  .diag-card-text {
+    font-size: 1.02rem;
+  }
+
+  .diag-stack {
+    width: 56px;
+    height: 40px;
+  }
+
+  .diag-controls {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .diag-btn--shuffle {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    justify-self: stretch;
+  }
+
+  .diag-btn--prev,
+  .diag-btn--next {
+    width: 100%;
+    padding-inline: 12px;
+    justify-self: stretch;
+  }
+
+  .diag-btn--prev { grid-column: 1; grid-row: 2; }
+  .diag-btn--next { grid-column: 2; grid-row: 2; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .diag-card--pos,
+  .diag-card--act,
+  .diag-task,
+  .diag-observe,
+  .diag.is-shuffling .diag-cards,
+  .diag.is-shuffling .diag-stack span {
+    animation: none;
+  }
+
+  .diag-btn,
+  .diag-progress span {
+    transition: none;
+  }
+}

@@ -1,4 +1,6 @@
 // Цвета папок (окно берёт цвет той папки, которую открыли)
+import { MICRO_DIAGNOSTICS_LINES } from '../shared/diagnostics.js'
+
 export const COLORS = { green: '#2d4b46', cactus: '#47743a', red: '#6a1420', tiger: '#1c6b62' }
 export const GLOSSARY_COLOR = COLORS.green
 
@@ -11,7 +13,7 @@ export const SECTIONS = {
   cases: { title: 'Клинические кейсы', color: COLORS.green, text: [SOON], page: 'specialists' },
   errors: { title: 'Ошибки родителя в начале обучения', color: COLORS.cactus, text: [SOON], page: 'parents' },
   myths: { title: 'Мифы про неговорящих', color: COLORS.cactus, text: [SOON], page: 'parents' },
-  micro: { title: 'Микрошаги к самостоятельности', color: COLORS.red, text: [SOON], page: 'handy' },
+  micro: { title: 'Микрошаги к самостоятельности', color: COLORS.red, text: [...MICRO_DIAGNOSTICS_LINES], page: 'handy' },
   video: { title: 'Видео', color: COLORS.red, text: ['Видеоматериалы скоро появятся здесь.'], page: 'handy' },
 }
 
