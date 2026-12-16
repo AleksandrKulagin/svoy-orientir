@@ -4,6 +4,7 @@
 //   GET  /api/health                      проверка «сервер жив» (для хостинга/мониторинга)
 //   GET  /api/content                     тексты окон, разделы, термины, тарифы, вступление, политика ПДн
 //                                         и метка updatedAt (время последней правки в панели)
+//   GET  /api/content-version             только метка updatedAt: по ней открытая страница сайта узнаёт о правках
 //   GET  /privacy.html → /privacy          старый адрес политики ПДн теперь редиректит на страницу сайта
 //                                         (/privacy рисует сам сайт из данных панели — без HTML-файла)
 //   GET  /api/media/:файл                 картинки, загруженные в панели (например, фото в «Тарифах»)
@@ -593,8 +594,14 @@ export function createApp(config, { fetchImpl } = {}) {
         terms: content.publicTerms(), tariffs: content.publicTariffs(),
         tariffIntro: content.publicTariffIntro(), intro: content.publicIntro(),
         privacy: content.privacyDoc(), // политика ПДн: страница /privacy рисуется из этих данных
-        updatedAt: content.updatedAt(), // меняется при каждой правке в панели; сайт сам себя не обновляет — правки видны после перезагрузки
+        updatedAt: content.updatedAt(), // меняется при каждой правке в панели; сайт замечает это (GET /api/content-version) и показывает окно «Сайт был обновлен»
       }, corsHeaders(req))
+    }
+    if (pathname === '/api/content-version') {
+      // только метка последней правки в панели: сайт проверяет её раз в несколько секунд и, если она сменилась,
+      // показывает окно «Сайт был обновлен». Ответ крошечный — в отличие от всего содержимого (GET /api/content)
+      if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'method_not_allowed')
+      return send(res, 200, { ok: true, updatedAt: content.updatedAt() }, corsHeaders(req))
     }
     if (pathname === '/api/media') {
       throw new HttpError(405, 'method_not_allowed')

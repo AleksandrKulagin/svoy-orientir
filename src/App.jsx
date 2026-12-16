@@ -13,6 +13,7 @@ import ToTop from './components/ToTop.jsx'
 import Footer, { FOOTER_SCROLL_KEY } from './components/Footer.jsx'
 import Dialog from './components/dialogs/Dialog.jsx'
 import EnrollDialog from './components/dialogs/EnrollDialog.jsx'
+import UpdateNotice from './components/UpdateNotice.jsx'
 import PrivacyPage from './components/PrivacyPage.jsx'
 import { useSiteContent } from './hooks/useSiteContent.js'
 import { useScrollSpy } from './hooks/useScrollSpy.js'
@@ -31,7 +32,7 @@ export default function App() {
   const [menuOpen, setMenuOpen] = useMobileMenu()
 
   // контент, правящийся в админ-панели (окна, разделы, глоссарий, тарифы, тексты, политика)
-  const { sections, sitePages, terms, tariffCards, tariffIntro, introText, privacy } = useSiteContent()
+  const { sections, sitePages, terms, tariffCards, tariffIntro, introText, privacy, siteUpdated } = useSiteContent()
   const NAV = navFromPages(sitePages)
   const { scrolled, showTop, activeId } = useScrollSpy(NAV.map(([id]) => id))
 
@@ -52,12 +53,13 @@ export default function App() {
   }, [])
 
   // страница политики ПДн: обычный адрес сайта, данные — те же, что и у остальных разделов;
-  // правки из панели видны после перезагрузки страницы
+  // правки из панели видны после перезагрузки страницы; пока страница открыта, о правках сообщит окно «Сайт был обновлен»
   if (isPrivacyPath()) {
     return (
       <div className="wrap">
         <PrivacyPage privacy={privacy} />
         <Footer nav={NAV} onHomePage={false} />
+        {siteUpdated && <UpdateNotice />}
       </div>
     )
   }
@@ -114,6 +116,7 @@ export default function App() {
         : <Dialog data={open} sections={sections} terms={terms} onClose={() => setOpen(null)} />)}
 
       {/* панель обновила сайт, пока он открыт: заблюреное окно с кнопкой «Обновить страницу» */}
+      {siteUpdated && <UpdateNotice />}
     </div>
   )
 }

@@ -4,10 +4,14 @@
 // fetch не удаётся и молча остаёмся на зашитых значениях из content.js/constants.js.
 //
 // Содержимое загружается один раз — при открытии страницы. Правки из панели посетитель видит только после
-// перезагрузки страницы: сайт сам себя не обновляет и никаких окон не показывает.
+// перезагрузки страницы: тексты и картинки на открытой странице сами не подменяются. Чтобы он знал, что страница
+// устарела, раз в 5 секунд сайт спрашивает только метку updatedAt (GET /api/content-version — несколько байт);
+// метка сменилась — появляется окно «Сайт был обновлен» с кнопкой «Обновить страницу» (UpdateNotice.jsx).
 import { useEffect, useState } from 'react'
 import { SECTIONS, PAGES, TERMS, COLORS } from '../content.js'
 import { DEFAULT_TARIFF_CARDS, DEFAULT_TARIFF_INTRO, DEFAULT_INTRO_TEXT, DEFAULT_PRIVACY, PAGE_COLORS } from '../data/constants.js'
+
+const POLL_MS = 5_000 // как часто открытая страница проверяет, не менялось ли содержимое в панели
 
 export function useSiteContent() {
   const [sections, setSections] = useState(SECTIONS)
@@ -19,12 +23,30 @@ export function useSiteContent() {
   const [tariffIntro, setTariffIntro] = useState(DEFAULT_TARIFF_INTRO)
   const [introText, setIntroText] = useState(DEFAULT_INTRO_TEXT)
   const [privacy, setPrivacy] = useState(DEFAULT_PRIVACY)
+  const [siteUpdated, setSiteUpdated] = useState(false) // панель обновила сайт, пока страница открыта
 
   useEffect(() => {
     let alive = true
+    let timer = null
+    const base = import.meta.env.BASE_URL || '/'
+    const loaded = { at: null } // метка updatedAt на момент загрузки страницы
+
+    // Только метка, содержимое страницы НЕ трогаем: метка сменилась — показываем окно и больше не спрашиваем.
+    // В скрытой вкладке проверка откладывается до возвращения.
+    const check = () => {
+      if (document.visibilityState !== 'visible') return
+      fetch(`${base}api/content-version`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (!alive || !d || typeof d.updatedAt !== 'number' || d.updatedAt === loaded.at) return
+          setSiteUpdated(true)
+          clearInterval(timer)
+        })
+        .catch(() => {})
+    }
 
     const load = () =>
-      fetch(`${import.meta.env.BASE_URL || '/'}api/content`)
+      fetch(`${base}api/content`)
         .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
         .then((d) => {
           if (!alive || !d) return
@@ -88,12 +110,15 @@ export function useSiteContent() {
             }
             setPrivacy(pv)
           }
+          // сервер отвечает — запоминаем метку и начинаем следить за правками (без сервера, на статичной версии, следить не за чем)
+          loaded.at = typeof d.updatedAt === 'number' ? d.updatedAt : 0
+          timer = setInterval(check, POLL_MS)
         })
         .catch(() => {})
 
     load()
-    return () => { alive = false }
+    return () => { alive = false; clearInterval(timer) }
   }, [])
 
-  return { sections, sitePages, terms, tariffCards, tariffIntro, introText, privacy }
+  return { sections, sitePages, terms, tariffCards, tariffIntro, introText, privacy, siteUpdated }
 }

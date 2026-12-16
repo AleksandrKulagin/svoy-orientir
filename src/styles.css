@@ -949,12 +949,29 @@ h2 {
   font-family: var(--font-main);
 }
 
-.tc-ink { color: var(--ink); }
-.tc-mint { color: var(--mint-ink); }
-.tc-green { color: #2d4b46; }
-.tc-cactus { color: #47743a; }
-.tc-red { color: #6a1420; }
-.tc-tiger { color: #1c6b62; }
+.tc-ink {
+  color: var(--ink);
+}
+
+.tc-mint {
+  color: var(--mint-ink);
+}
+
+.tc-green {
+  color: #2d4b46;
+}
+
+.tc-cactus {
+  color: #47743a;
+}
+
+.tc-red {
+  color: #6a1420;
+}
+
+.tc-tiger {
+  color: #1c6b62;
+}
 
 .f-bottom {
   max-width: 1200px;
@@ -4251,6 +4268,74 @@ button * {
     padding: 9px 16px;
   }
 }
+
+/* ───── Окно «Сайт был обновлен» (UpdateNotice) ─────
+   Появляется, когда в панели администратора сохранили правки, пока страница открыта.
+   Фон — тот же заблюренный, что у открытых папок (.overlay::before);
+   кнопка — в стилистике сайта (зелёная, как «Записаться»). */
+.upd-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 400;
+  /* выше окон-диалогов и кнопки «Наверх» */
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(20, 35, 32, .45);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  touch-action: none;
+  /* пока окно открыто, касания не прокручивают страницу под ним */
+}
+
+.upd-card {
+  display: grid;
+  gap: 14px;
+  justify-items: center;
+  text-align: center;
+  width: min(430px, 100%);
+  padding: 30px 26px 26px;
+  background: #fff;
+  border-radius: 22px;
+  box-shadow: 0 24px 60px rgba(28, 42, 39, .35);
+}
+
+.upd-card h3 {
+  margin: 0;
+  font: 700 1.35rem/1.2 var(--font-main);
+  color: var(--ink);
+}
+
+.upd-card p {
+  margin: 0;
+  font: 400 .95rem/1.45 var(--font-main);
+  color: var(--ink);
+}
+
+/* кнопка — как «Записаться»: зелёная, скруглённая, при наведении светлеет */
+.upd-btn {
+  justify-self: center;
+  padding: 12px 26px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--btn);
+  color: #fff;
+  font: 700 1rem var(--font-main);
+  cursor: pointer;
+  transition: filter .15s;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .upd-btn:hover {
+    filter: brightness(1.12);
+  }
+}
+
+.upd-btn:focus-visible {
+  outline: 3px solid var(--btn);
+  outline-offset: 3px;
+}
+
 /* ───── Счётчик символов «введено/всего» внутри поля формы записи ─────
    Лежит поверх правого края поля: у строки — по центру высоты, у комментария —
    в правом нижнем углу; ввод ограничен атрибутом maxLength. */
@@ -4258,6 +4343,7 @@ button * {
   position: relative;
   display: block;
 }
+
 /* поле занимает всю ширину, как раньше прямым потомком label-сетки;
    справа — место под счётчик, чтобы текст не наезжал */
 .form .field-wrap input:not([type="checkbox"]):not([type="radio"]),
@@ -4277,13 +4363,13 @@ button * {
 }
 
 /* в однострочном поле счётчик — по центру высоты */
-.field-wrap input + .char-count {
+.field-wrap input+.char-count {
   top: 50%;
   transform: translateY(-50%);
 }
 
 /* в комментарии — в правом нижнем углу */
-.field-wrap textarea + .char-count {
+.field-wrap textarea+.char-count {
   bottom: 11px;
 }
 
@@ -4307,6 +4393,7 @@ button * {
   margin: 0 auto;
   padding: 48px 0 0;
 }
+
 /* «Вернуться на сайт» — та же кнопка, что на странице входа в админ-панель:
    мятная таблетка со стрелкой; при наведении заливается зелёным, стрелка сдвигается влево. */
 .back-btn {
@@ -4324,14 +4411,37 @@ button * {
   transition: background-color .3s ease, color .3s ease;
   -webkit-tap-highlight-color: transparent;
 }
-.back-btn svg { display: block; transition: transform .3s ease; }
-@media (hover: hover) and (pointer: fine) {
-  .back-btn:hover { background: var(--btn); color: #fff; }
-  .back-btn:hover svg { transform: translateX(-3px); }
+
+.back-btn svg {
+  display: block;
+  transition: transform .3s ease;
 }
-.back-btn:active { background: var(--btn); color: #fff; }
-.back-btn:focus-visible { outline: 3px solid var(--btn); outline-offset: 3px; }
-.privacy-page .back-btn { margin-bottom: 28px; }
+
+@media (hover: hover) and (pointer: fine) {
+  .back-btn:hover {
+    background: var(--btn);
+    color: #fff;
+  }
+
+  .back-btn:hover svg {
+    transform: translateX(-3px);
+  }
+}
+
+.back-btn:active {
+  background: var(--btn);
+  color: #fff;
+}
+
+.back-btn:focus-visible {
+  outline: 3px solid var(--btn);
+  outline-offset: 3px;
+}
+
+.privacy-page .back-btn {
+  margin-bottom: 28px;
+}
+
 .privacy-page h1 {
   font-family: var(--font-accent);
   font-size: clamp(1.6rem, 4.5vw, 2.3rem);
@@ -4339,28 +4449,58 @@ button * {
   margin: 0 0 6px;
   color: var(--f-back);
 }
-.privacy-page .pp-updated { margin: 0 0 28px; font-size: .85rem; color: #8a938f; }
+
+.privacy-page .pp-updated {
+  margin: 0 0 28px;
+  font-size: .85rem;
+  color: #8a938f;
+}
+
 .privacy-page .pp-card {
   background: #fff;
   border-radius: 24px;
   padding: 28px 24px;
   margin-top: 12px;
 }
+
 .privacy-page h2 {
   font-size: 1.12rem;
   margin: 30px 0 10px;
   color: var(--f-back);
 }
-.privacy-page section:first-child h2 { margin-top: 0; }
-.privacy-page p, .privacy-page li { margin: 0 0 10px; }
-.privacy-page ul { margin: 0 0 12px; padding-left: 22px; }
-.privacy-page a { color: var(--mint-ink); }
-@media (max-width: 760px) {
-  .privacy-page { padding-inline: 20px; }
+
+.privacy-page section:first-child h2 {
+  margin-top: 0;
 }
+
+.privacy-page p,
+.privacy-page li {
+  margin: 0 0 10px;
+}
+
+.privacy-page ul {
+  margin: 0 0 12px;
+  padding-left: 22px;
+}
+
+.privacy-page a {
+  color: var(--mint-ink);
+}
+
+@media (max-width: 760px) {
+  .privacy-page {
+    padding-inline: 20px;
+  }
+}
+
 @media (max-width: 560px) {
-  .privacy-page { padding: 28px 20px 0; }
-  .privacy-page .pp-card { padding: 20px 16px; }
+  .privacy-page {
+    padding: 28px 20px 0;
+  }
+
+  .privacy-page .pp-card {
+    padding: 20px 16px;
+  }
 }
 
 /* ───── Списки из редактора панели: точки, тире, цифры ─────
@@ -4375,20 +4515,20 @@ ol.rl {
   gap: 6px;
 }
 
-.rl > li {
+.rl>li {
   position: relative;
   margin: 0;
   padding-left: 24px;
 }
 
-.rl > li::before {
+.rl>li::before {
   position: absolute;
   top: 0;
   font-weight: 700;
 }
 
 /* точка — кружок, нарисованный CSS: глиф «•» в шрифте сайта мелкий и разный в разных шрифтах */
-.rl.rl-dot > li::before {
+.rl.rl-dot>li::before {
   content: "";
   left: 8px;
   top: .6em;
@@ -4398,17 +4538,17 @@ ol.rl {
   background: currentColor;
 }
 
-.rl.rl-dash > li::before {
+.rl.rl-dash>li::before {
   content: "—";
   left: 2px;
 }
 
-.rl.rl-num > li {
+.rl.rl-num>li {
   counter-increment: rl;
   padding-left: 26px;
 }
 
-.rl.rl-num > li::before {
+.rl.rl-num>li::before {
   content: counter(rl) ".";
   left: 0;
   min-width: 20px;
@@ -4421,6 +4561,7 @@ ol.rl {
 }
 
 @media (min-width: 761px) {
+
   .ti-text ul.rl,
   .ti-text ol.rl {
     gap: 0;

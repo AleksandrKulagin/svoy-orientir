@@ -292,9 +292,42 @@ test('панель: поля набраны шрифтами сайта (зна�
   ]) assert.match(css, new RegExp(`\\.rte-area\\.${cls}\\s*\\{[^}]*${re.source}`), cls)
 })
 
-test('сайт: правки из панели видны только после перезагрузки (без опроса сервера и окна об обновлении)', () => {
+test('сайт: окно «Сайт был обновлен» есть, но содержимое открытой страницы сам не подменяет', () => {
   const hook = readSrc('src/hooks/useSiteContent.js')
-  assert.doesNotMatch(hook, /setInterval|visibilitychange|setSiteUpdated/, 'сайт не опрашивает сервер')
-  assert.equal(fs.existsSync(path.join(ROOT_DIR, 'src/components/UpdateNotice.jsx')), false, 'окна «Сайт был обновлен» больше нет')
-  assert.doesNotMatch(readSrc('src/App.jsx'), /UpdateNotice|siteUpdated/)
+  // проверка метки — отдельная функция, которая не трогает содержимое
+  const check = /const check = \(\) => \{([\s\S]*?)\n    \}\n\n    const load/.exec(hook)?.[1] || ''
+  assert.ok(check.includes('api/content-version'), 'опрос идёт на лёгкий адрес метки')
+  assert.ok(check.includes('setSiteUpdated(true)'), 'метка сменилась — показываем окно')
+  assert.doesNotMatch(check, /setSections|setTerms|setTariff|setIntro|setPrivacy|setSitePages|api\/content`/, 'опрос не подменяет содержимое и не грузит его заново')
+  assert.match(hook, /setInterval\(check, POLL_MS\)/)
+  assert.match(readSrc('src/App.jsx'), /\{siteUpdated && <UpdateNotice \/>\}/, 'окно подключено')
+  assert.equal(fs.existsSync(path.join(ROOT_DIR, 'src/components/UpdateNotice.jsx')), true)
+  assert.match(readSrc('src/styles.css'), /\.upd-overlay \{/, 'стили окна на месте')
+})
+
+test('панель: у картинок нет кнопки «Выбрать файл», строки карточек выровнены общей сеткой', () => {
+  const jsx = readSrc('admin/src/components/ImageDrop.jsx')
+  assert.doesNotMatch(jsx, />\s*Выбрать файл…?\s*</, 'отдельной кнопки выбора файла нет — файл выбирают кликом по картинке')
+  assert.match(jsx, /onClick=\{pick\}/, 'клик по картинке открывает выбор файла')
+  const css = readSrc('admin/src/admin.css')
+  assert.match(css, /@supports \(grid-template-rows: subgrid\) \{[^@]*\.imgdrop \{[^}]*grid-template-rows: subgrid/, 'строки карточек встают в общие строки сетки')
+  assert.match(css, /@supports not \(grid-template-rows: subgrid\) \{[^}]*\.imgdrop-head \{ min-height/, 'запасной вариант без subgrid')
+})
+
+test('сервер: /api/content-version отдаёт только метку правки, и она меняется после правки в панели', async (t) => {
+  const s = await open(); t.after(() => s.close())
+  const me = await admin(s)
+  const first = await fetch(`${s.url}/api/content-version`)
+  assert.equal(first.status, 200)
+  assert.match(first.headers.get('cache-control') || '', /no-store/)
+  const v1 = await first.json()
+  assert.deepEqual(Object.keys(v1).sort(), ['ok', 'updatedAt'], 'в ответе только метка')
+  assert.equal(typeof v1.updatedAt, 'number')
+  await new Promise((ok) => setTimeout(ok, 5))
+  assert.equal((await me.call('PUT', '/api/admin/intro', { hero: 'Новая правка' })).status, 200)
+  const v2 = await (await fetch(`${s.url}/api/content-version`)).json()
+  assert.ok(v2.updatedAt > v1.updatedAt, 'метка выросла после правки')
+  assert.equal(v2.updatedAt, (await (await fetch(`${s.url}/api/content`)).json()).updatedAt, 'та же метка, что в /api/content')
+  assert.equal((await fetch(`${s.url}/api/content-version`, { method: 'POST' })).status, 405)
+  assert.equal((await fetch(`${s.url}/api/content-version`, { method: 'HEAD' })).status, 200)
 })

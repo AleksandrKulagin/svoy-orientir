@@ -3,7 +3,10 @@
 //  • стоит начать тащить файл над страницей — все зоны подсвечиваются («Бросьте файл сюда»), а зона под курсором
 //    сообщает «Отпустите, чтобы заменить» (подсветку страницы включает общий обработчик в main.jsx: класс is-filedrag);
 //  • во время загрузки — «Загружаем…», после успеха — «Готово»; картинку можно и вставить из буфера (Ctrl+V);
-//  • под картинкой — имя и размер загруженного файла и две кнопки одной ширины: «Выбрать файл…» и «Вернуть исходное».
+//  • под картинкой — имя и размер загруженного файла и (у загруженной картинки) кнопка «Вернуть исходное».
+//    Отдельной кнопки «Выбрать файл» нет: файл выбирают кликом по самой картинке.
+// Карточка состоит из четырёх строк — заголовок, картинка, пояснения, кнопка; в сетке (admin.css) строки соседних карточек
+// выравниваются между собой, поэтому картинки стоят на одной высоте, как бы ни переносились заголовки и подсказки.
 // Родитель отвечает только за сохранение: onFile(file) → Promise (картинка сохраняется сразу), onReset() — вернуть
 // картинку из сборки сайта.
 import { useRef, useState } from 'react'
@@ -109,16 +112,17 @@ export default function ImageDrop({ title, hint, size, src, custom, onFile, onRe
         </div>
       </div>
 
-      {last && <p className="imgdrop-file" title={last.name}>Загружен файл: <b>{last.name}</b> ({kb(last.size)})</p>}
-      <p className="hint muted imgdrop-hint">{hint}{size ? <> <span className="imgdrop-size">{size}</span></> : null} PNG, JPEG, WebP, GIF до 3 МБ.</p>
+      <div className="imgdrop-info">
+        {last && <p className="imgdrop-file" title={last.name}>Загружен файл: <b>{last.name}</b> ({kb(last.size)})</p>}
+        <p className="hint muted imgdrop-hint">{hint}{size ? <> <span className="imgdrop-size">{size}</span></> : null} PNG, JPEG, WebP, GIF до 3 МБ.</p>
+        {error && <p className="error imgdrop-error" role="alert">{error}</p>}
+      </div>
 
       <div className="imgdrop-actions">
-        <button className="btn btn-file" type="button" disabled={busy} onClick={pick}>Выбрать файл…</button>
         {custom ? <button className="btn" type="button" disabled={busy} title="Вернуть картинку сайта; загруженный файл удаляется с сервера" onClick={reset}>Вернуть исходное</button> : null}
       </div>
       <input ref={inputRef} className="tg-file" type="file" accept={IMAGE_ACCEPT} tabIndex={-1} aria-hidden="true"
         onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) take(f) }} />
-      {error && <p className="error imgdrop-error" role="alert">{error}</p>}
     </div>
   )
 }
