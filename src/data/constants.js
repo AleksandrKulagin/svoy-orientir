@@ -1,121 +1,105 @@
+// Зашитые данные сайта: цвета, картинки папок, дефолтные тексты и карточки тарифов.
+// Всё, что правится в админ-панели, приходит с сервера (useSiteContent) и ложится
+// поверх этих значений; без сервера сайт работает на значениях отсюда.
+import { COLORS } from '../content.js'
+import folderToys from '../assets/folder-toys.webp'
+import folderKid from '../assets/folder-kid.webp'
 import folderGreen from '../assets/folder-green.webp'
 import folderCactus from '../assets/folder-cactus.webp'
-import folderRed from '../assets/folder-red.webp'
-import folderTiger from '../assets/folder-tiger.webp'
 import folderVideo from '../assets/folder-video.webp'
-import folderKid from '../assets/folder-kid.webp'
-import folderToys from '../assets/folder-toys.webp'
-import posterWide from '../assets/poster-wide.webp'
-import poster from '../assets/poster.webp'
-import promo1 from '../assets/promo-1.webp'
-import promo2 from '../assets/promo-2.webp'
-import kidsPhoto from '../assets/podruchny.webp'
+import folderTiger from '../assets/folder-tiger.webp'
+import folderRed from '../assets/folder-red.webp'
+import childHead from '../assets/child-head.webp'
 
-const base = import.meta.env.BASE_URL || '/'
+export const LETTERS = 'АБВГДЕЖЗИКЛМНОПРСТУФХЦЧШЩЭЮЯ'.split('')
 
-export const HOME = base
-export const PRIVACY_URL = `${base}${base.endsWith('/') ? '' : '/'}privacy`
+// главная страница (учитывает base из Vite)
+export const HOME = import.meta.env.BASE_URL || '/'
 
-export const PAGE_COLORS = {
-  parents: '#47743a',
-  specialists: '#2d4b46',
-  handy: '#6a1420',
-  glossary: '#2d4b46',
-  tariffs: '#1c6b62',
-}
+// страница политики обработки персональных данных: обычный адрес сайта — страница рисует
+// сам сайт (SPA) из данных панели (GET /api/content); отдельного HTML-файла больше нет
+export const PRIVACY_URL = `${import.meta.env.BASE_URL}privacy`
 
-export function navFromPages(pages) {
-  return (pages || []).map((page) => [page.key, page.title, page.color || PAGE_COLORS[page.key]])
-}
+// цвета пунктов — цвета своих разделов: кактус «Родителям», зелёный «Специалистам»
+// и глоссария, бордовый «Подручный», тигровый «Тарифы». Порядок, названия и видимость
+// разделов страницы настраиваются в админ-панели (PAGES в content.js — значения без сервера)
+export const PAGE_COLORS = { parents: COLORS.cactus, specialists: COLORS.green, handy: COLORS.red, glossary: COLORS.green, tariffs: COLORS.tiger }
+export const DEFAULT_NAV = [['parents', 'Родителям', COLORS.cactus], ['specialists', 'Специалистам', COLORS.green], ['handy', 'Подручный', COLORS.red], ['glossary', 'Глоссарий', COLORS.green], ['tariffs', 'Тарифы', COLORS.tiger]]
 
-export const DEFAULT_NAV = [
-  ['parents', 'Родителям', PAGE_COLORS.parents],
-  ['specialists', 'Специалистам', PAGE_COLORS.specialists],
-  ['handy', 'Подручный', PAGE_COLORS.handy],
-  ['glossary', 'Глоссарий', PAGE_COLORS.glossary],
-  ['tariffs', 'Тарифы', PAGE_COLORS.tariffs],
-]
+// цвет пункта меню и заголовка раздела: свой из панели или фирменный цвет зашитого раздела
+export const pageColorOf = (page) => page.color || PAGE_COLORS[page.key]
 
-export const FOLDER_BY_COLOR = {
-  [PAGE_COLORS.parents]: folderCactus,
-  [PAGE_COLORS.specialists]: folderGreen,
-  [PAGE_COLORS.handy]: folderRed,
-  [PAGE_COLORS.glossary]: folderGreen,
-  [PAGE_COLORS.tariffs]: folderTiger,
-  '#47743a': folderCactus,
-  '#2d4b46': folderGreen,
-  '#6a1420': folderRed,
-  '#1c6b62': folderTiger,
-}
+// меню навигации: разделы страницы со своими цветами — цвет пункта = цвет раздела
+export const navFromPages = (pages) => pages.map((p) => [p.key, p.title, pageColorOf(p)])
 
-export const FOLDER_IMG = {
-  diag: folderGreen,
-  cases: folderGreen,
-  errors: folderCactus,
-  myths: folderCactus,
-  micro: folderRed,
-  video: folderVideo,
-  glossary: folderKid,
-  handy: folderToys,
-}
+// фото раздела «Тарифы» по умолчанию лежит в public/ (не хэшируется сборкой): панель показывает его же как «текущее»
+export const KIDS_PHOTO = `${import.meta.env.BASE_URL}kids.webp`
 
-export const FOLDER_CLS = {
-  video: 'folder-video',
-}
+// папки зашитых окон — у каждой свой рисунок. Окна, добавленные в панели,
+// берут папку цвета своего раздела
+export const FOLDER_IMG = { errors: folderCactus, myths: folderCactus, diag: folderToys, cases: folderGreen, micro: folderKid, video: folderVideo }
+export const FOLDER_CLS = { diag: 'toys', micro: 'kid', video: 'vid' }
+export const FOLDER_BY_COLOR = { [COLORS.cactus]: folderCactus, [COLORS.green]: folderGreen, [COLORS.red]: folderRed, [COLORS.tiger]: folderTiger, '#19786f': folderGreen, '#1c7a6a': folderGreen }
 
+// внешний вид карточек тарифов: рисунок папки и класс — у каждой свой, а название,
+// цену и описание панель правит; правки приходят с сервера
 export const TARIFF_LOOK = {
-  intro: { img: folderGreen, cls: '' },
-  full: { img: folderTiger, cls: '' },
-  supervision: { img: folderRed, cls: '' },
+  intro: { img: folderGreen },
+  full: { img: folderTiger, cls: 'full' },
+  supervision: { img: folderRed, cls: 'supervision', icon: childHead },
 }
 
-export const KIDS_PHOTO = kidsPhoto
-
-export const LETTERS = ['А', 'Б', 'В', 'Г', 'Д', 'Е', 'Ж', 'З', 'И', 'К', 'Л', 'М', 'Н', 'О', 'П', 'Р', 'С', 'Т', 'У', 'Ф', 'Х', 'Ц', 'Ч', 'Ш', 'Щ', 'Э', 'Ю', 'Я']
-
+// зашитые карточки тарифов и текст раздела «Тарифы» — зеркальная копия server/content.js;
+// работают без сервера, с сервером — как отправная точка правок из панели.
+// Ключи могут быть любыми: панель умеет добавлять и удалять тарифы, зашитым (intro,
+// full, supervision) соответствует свой рисунок папки (TARIFF_LOOK), остальным —
+// папка цвета карточки (FOLDER_BY_COLOR)
 export const DEFAULT_TARIFF_CARDS = {
-  intro: {
-    title: 'Первый ориентир',
-    color: '#2d4b46',
-    price: 0,
-    badge: '',
-    intro: '',
-    items: [],
-  },
-  full: {
-    title: 'Полный ориентир',
-    color: '#1c6b62',
-    price: 799,
-    badge: '',
-    intro: '',
-    items: [],
-  },
-  supervision: {
-    title: 'Супервизионный ориентир специалисту',
-    color: '#6a1420',
-    price: 1299,
-    badge: '',
-    intro: '',
-    items: [],
-  },
+  intro: { title: 'Первый ориентир', color: '#19786f', price: 0, badge: '', intro: 'Для первого знакомства с форматом трека', items: ['Вводный модуль и базовые памятки платформы', 'Одна открытая онлайн-встреча с куратором и родителями', 'Общий чат сезона', 'Переход на тариф «Полный ориентир» в любой момент'] },
+  full: { title: 'Полный ориентир', color: COLORS.green, price: 799, badge: 'Методический инструментарий в 🎁', intro: 'Для тех, кому важна поддержка на протяжении всего сезона', items: ['Короткие видеоуроки, записи которых остаются у Вас', 'Шаблоны заявлений, памятки, чек-листы и пошаговые инструкции', 'Онлайн-встречи в малых группах: вопросы и разбор с куратором', 'Индивидуальный разбор Вашего вопроса с экспертом и практическими рекомендациями'] },
+  supervision: { title: 'Супервизионный ориентир специалисту', color: COLORS.red, price: 1299, badge: '', intro: 'Формат для специалистов', items: ['Супервизии по схожим темам по запросу (индивидуально-подгрупповая, 40 минут)'] },
 }
 
 export const DEFAULT_TARIFF_INTRO = {
-  text: [],
-  photo: KIDS_PHOTO,
+  // единый текст раздела: обычные строки — абзацы, строки с «- » — пункты списка
+  // (панель редактирует всё одним полем; «**жирный**» тоже работает)
+  text: [
+    'В треке «Свой ориентир» — не просто полезная информация, а поддержка: помощь в повседневных вопросах, готовые решения и уверенность в себе.',
+    '**Что входит в трек:**',
+    '- **Практические разборы.** Реальные ситуации: разбираем сложные вопросы и ищем решения, применимые уже сегодня.',
+    '- **Поддержка и общение.** Пространство, где можно задать вопрос, поделиться переживаниями и быть понятым без осуждения.',
+    '- **Полезные материалы.** Памятки, чек-листы и инструкции, к которым можно вернуться в нужный момент.',
+    '**«Свой ориентир» — это выбор поддержки, которая нужна Вам сейчас.** Найдите комфортный формат и время для себя.',
+  ],
+  photo: null,
 }
 
+// приветственный блок (блок перед «Родителям»): вступление под афишей, текст рядом
+// с фотографиями, плашка «Материалы сезона». Картинки: null — зашитые в сборку сайта,
+// '/api/media/…' — загруженные из панели (афиша, её версия для телефонов и два фото)
 export const DEFAULT_INTRO_TEXT = {
-  hero: [],
-  promo: [],
-  sand: [],
-  poster,
-  posterWide,
-  promo1,
-  promo2,
+  hero: [
+    '**Сезонный трек «Свой ориентир»** — это пространство поддержки и заботы для родителей детей с ТМНР.',
+    'Мы знаем, сколько сил, времени и душевных ресурсов требует ежедневная забота о ребёнке. Когда большая часть ответственности лежит на ваших плечах, бывает непросто найти время для себя, справиться с тревогой и почувствовать поддержку.',
+    '«Свой ориентир» поможет вам не оставаться один на один с переживаниями, найти понимание, внутреннюю опору и ресурсы, чтобы двигаться дальше.',
+  ],
+  promo: ['С помощью трека Вы найдете инструменты к развитию коммуникативного потенциала с Вашим ребенком. **Довольны будут все!**'],
+  sand: ['МАТЕРИАЛЫ СЕЗОНА ДЛЯ РОДИТЕЛЕЙ,', 'СПЕЦИАЛИСТОВ И ПОДРУЧНЫЙ'],
+  poster: null, posterWide: null, promo1: null, promo2: null,
 }
 
+// политика обработки персональных данных: подзаголовок и пункты.
+// Абзац, начинающийся с «- », на странице становится пунктом списка
 export const DEFAULT_PRIVACY = {
-  lead: '',
-  sections: [],
+  lead: 'Проект «Свой ориентир» — сезонный трек для родителей детей с ТМНР',
+  sections: [
+    { h: '1. Общие положения', p: ['Настоящая Политика описывает, как оператор обрабатывает персональные данные посетителей сайта «Свой ориентир» в соответствии с Федеральным законом от 27.07.2006 № 152-ФЗ «О персональных данных».'] },
+    { h: '2. Какие данные мы получаем', p: ['- имя, которое вы указываете в форме записи;', '- адрес электронной почты для связи с вами;', '- комментарий к заявке, если вы его оставили;', '- выбранный тариф.', 'Мы не собираем данные детей и не запрашиваем больше информации, чем нужно для связи с вами.'] },
+    { h: '3. Цели обработки', p: ['Данные используются только для того, чтобы связаться с вами по вашей заявке, ответить на вопросы и организовать участие в треке. IP-адреса не хранятся.'] },
+    { h: '4. Правовые основания', p: ['Обработка проводится с вашего согласия, которое вы даёте, отправляя форму записи (п. 1 ч. 1 ст. 6 Закона № 152-ФЗ).'] },
+    { h: '5. Хранение и защита', p: ['Заявки хранятся в защищённом виде и используются только оператором. Данные не передаются третьим лицам, за исключением случаев, предусмотренных законодательством РФ.'] },
+    { h: '6. Срок хранения', p: ['Данные хранятся до достижения целей обработки или до отзыва согласия. Вы можете запросить удаление своих данных в любой момент.'] },
+    { h: '7. Ваши права', p: ['Вы вправе получить информацию об обработке ваших данных, потребовать их уточнения, блокировки или удаления, а также отозвать согласие на обработку. Для этого напишите нам — обращение рассматривается в срок не более 30 дней.'] },
+    { h: '8. Контакты оператора', p: ['По всем вопросам обработки персональных данных: info@svoj-orientir.ru.'] },
+  ],
 }

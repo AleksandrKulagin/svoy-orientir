@@ -103,7 +103,10 @@ export default function ApplicationDialog({ item, statuses, dialogOpenRef, onClo
           <button className="btn primary" type="submit" disabled={busy}>Сохранить</button>
           <span className="spacer" />
           {!confirming && (
-            <button className="btn-icon danger" type="button" title="Удалить заявку" aria-label={`Удалить заявку №${item.id}`} onClick={() => setConfirming(true)}>{trashIcon()}</button>
+            <button className="btn danger btn-delete" type="button" title="Удалить заявку" aria-label={`Удалить заявку №${item.id}`} onClick={() => setConfirming(true)}>
+              {trashIcon()}
+              <span>Удалить</span>
+            </button>
           )}
         </div>
         {confirming && (

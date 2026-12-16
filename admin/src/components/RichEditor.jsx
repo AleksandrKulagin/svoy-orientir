@@ -105,6 +105,44 @@ const RichEditor = forwardRef(function RichEditor({ value = '', rows = 4, placeh
   }
   const exec = (cmd) => { area().focus(); restoreSel(); document.execCommand(cmd, false, null); savedRange.current = null; syncBtns() }
 
+  // Обернуть выделение в span-обёртки (classes — от внешней к внутренней). Выделение из нескольких строк оборачиваем
+  // построчно: одна обёртка поверх нескольких <div> склеила бы строки при сохранении. Возвращает обёрнутые span-ы.
+  // убрать пустые inline-оболочки (<b></b>, <span class="…"></span>), которые остаются на краях после вырезания выделения
+  const pruneEmpty = (block) => {
+    for (const el of [...block.querySelectorAll('b, i, strong, em, span')].reverse()) if (!el.textContent && !el.querySelector('br')) el.remove()
+  }
+  const wrapRange = (range, classes, { plain = false } = {}) => {
+    const wrapped = []
+    for (const block of [...area().children].filter((b) => range.intersectsNode(b))) {
+      const r = document.createRange()
+      r.selectNodeContents(block)
+      if (block.contains(range.startContainer)) r.setStart(range.startContainer, range.startOffset)
+      if (block.contains(range.endContainer)) r.setEnd(range.endContainer, range.endOffset)
+      if (r.collapsed) continue
+      let outer = null, inner = null
+      for (const cls of classes) {
+        const sp = document.createElement('span')
+        sp.className = cls
+        if (inner) inner.append(sp); else outer = sp
+        inner = sp
+      }
+      const frag = r.extractContents()
+      // plain — сброс оформления: жирный, курсив и прежние шрифт с цветом внутри фрагмента заменяем их текстом
+      if (plain) for (const el of [...frag.querySelectorAll('b, i, strong, em, span, u, font')]) el.replaceWith(...el.childNodes)
+      inner.append(frag)
+      r.insertNode(outer)
+      if (plain) pruneEmpty(block)
+      wrapped.push(outer)
+    }
+    return wrapped
+  }
+  const selectWrapped = (sel, wrapped) => {
+    if (!wrapped.length) return
+    const r2 = document.createRange()
+    r2.setStartBefore(wrapped[0]); r2.setEndAfter(wrapped[wrapped.length - 1])
+    sel.removeAllRanges(); sel.addRange(r2)
+  }
+
   // обернуть выделение в span с классом (шрифт или цвет); без выделения — вставить слово «текст» под формат
   const wrapSpan = (cls) => {
     area().focus()
@@ -112,21 +150,19 @@ const RichEditor = forwardRef(function RichEditor({ value = '', rows = 4, placeh
     const range = currentSel()
     savedRange.current = null
     if (!range || !sel) return
-    const span = document.createElement('span')
-    span.className = cls
     try {
       if (range.collapsed) {
+        const span = document.createElement('span')
+        span.className = cls
         span.textContent = 'текст'
         range.insertNode(span)
+        const r2 = document.createRange()
+        r2.selectNodeContents(span)
+        sel.removeAllRanges()
+        sel.addRange(r2)
       } else {
-        const frag = range.extractContents()
-        span.append(frag)
-        range.insertNode(span)
+        selectWrapped(sel, wrapRange(range, [cls]))
       }
-      const r2 = document.createRange()
-      r2.selectNodeContents(span)
-      sel.removeAllRanges()
-      sel.addRange(r2)
     } catch { /* выделение не внутри поля — ничего не делаем */ }
   }
 
@@ -161,14 +197,24 @@ const RichEditor = forwardRef(function RichEditor({ value = '', rows = 4, placeh
     area().normalize()
   }
 
+  // «✕ Убрать оформление»: снимает жирный и курсив, а шрифт и цвет выделенного текста СБРАСЫВАЕТ к основным
+  // (--font-main и --ink). Сброс явный — обёртками ff-main и tc-ink: в «акцентных» полях основной шрифт не
+  // является шрифтом по умолчанию, и простое снятие обёрток вернуло бы Balsamiq, а не Tilda. Без выделения — всё поле.
   const clearFmt = () => {
     area().focus()
-    restoreSel()
-    document.execCommand('removeFormat', false, null) // снимает жирный и курсив в выделении
+    const sel = restoreSel()
     savedRange.current = null
-    const range = currentSel()
-    if (range && !range.collapsed) unwrapSelection(/^(?:ff|tc)-/)
-    else { document.execCommand('removeFormat', false, null); unwrapRichIn(area()) }
+    if (!sel) return
+    normalizeBlocks()
+    let range = currentSel()
+    if (!range || range.collapsed) {
+      range = document.createRange()
+      range.selectNodeContents(area())
+      sel.removeAllRanges(); sel.addRange(range)
+    }
+    try { selectWrapped(sel, wrapRange(range, ['ff-main', 'tc-ink'], { plain: true })) } catch (err) { console.error('clearFmt', err) }
+    syncBtns()
+    onInput?.({})
   }
 
   // ── списки ──
@@ -367,7 +413,7 @@ const RichEditor = forwardRef(function RichEditor({ value = '', rows = 4, placeh
         <SiteSelect options={RICH_FONTS} value="" ariaLabel="Шрифт" className="ss-mini" onChange={applyFont} />
         <SiteSelect options={RICH_COLORS} value="tc-ink" ariaLabel="Цвет текста" className="ss-mini" onChange={(v) => wrapSpan(v)} />
         <span className="rte-sep" />
-        <button className="rte-btn rte-clear" type="button" title="Убрать оформление с выделенного текста" aria-label="Убрать оформление" onMouseDown={(e) => e.preventDefault()} onClick={clearFmt}><span className="rte-clear-x" aria-hidden="true">✕</span></button>
+        <button className="rte-btn rte-clear" type="button" title="Убрать оформление: снять жирный и курсив, вернуть основной шрифт и цвет текста (выделенному фрагменту, а без выделения — всему полю)" onMouseDown={(e) => e.preventDefault()} onClick={clearFmt}><span className="rte-clear-x" aria-hidden="true">✕</span> Убрать оформление</button>
       </div>
       <div
         ref={areaRef}

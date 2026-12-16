@@ -3,14 +3,11 @@
 // Правки приходят с сервера (GET /api/content); без сервера (статичная версия)
 // fetch не удаётся и молча остаёмся на зашитых значениях из content.js/constants.js.
 //
-// Кроме первой загрузки сайт раз в 5 секунд проверяет метку updatedAt — она меняется
-// при каждом сохранении в панели. Метка стала другой — на сайте появляется окно
-// «Сайт был обновлен. Приносим извинения за доставленные неудобства» (UpdateNotice.jsx).
+// Содержимое загружается один раз — при открытии страницы. Правки из панели посетитель видит только после
+// перезагрузки страницы: сайт сам себя не обновляет и никаких окон не показывает.
 import { useEffect, useState } from 'react'
 import { SECTIONS, PAGES, TERMS, COLORS } from '../content.js'
 import { DEFAULT_TARIFF_CARDS, DEFAULT_TARIFF_INTRO, DEFAULT_INTRO_TEXT, DEFAULT_PRIVACY, PAGE_COLORS } from '../data/constants.js'
-
-const POLL_MS = 5_000 // как часто сайт замечает правки из панели: окно появляется максимум через 5 секунд
 
 export function useSiteContent() {
   const [sections, setSections] = useState(SECTIONS)
@@ -22,22 +19,15 @@ export function useSiteContent() {
   const [tariffIntro, setTariffIntro] = useState(DEFAULT_TARIFF_INTRO)
   const [introText, setIntroText] = useState(DEFAULT_INTRO_TEXT)
   const [privacy, setPrivacy] = useState(DEFAULT_PRIVACY)
-  const [siteUpdated, setSiteUpdated] = useState(false) // панель обновила сайт, пока он открыт
 
   useEffect(() => {
     let alive = true
-    const seenUpdatedAt = { at: null } // метка на момент загрузки страницы
-    const applied = { at: null }       // метка последнего применённого содержимого
 
     const load = () =>
       fetch(`${import.meta.env.BASE_URL || '/'}api/content`)
         .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
         .then((d) => {
           if (!alive || !d) return
-          // Содержимое не менялось с прошлого опроса — не перерисовываем сайт зря. Раньше каждые 5 секунд все блоки
-          // получали новые объекты, и у посетителя сбрасывалось выделение текста.
-          const stamp = typeof d.updatedAt === 'number' && d.updatedAt > 0 ? d.updatedAt : null
-          if (stamp !== null && stamp === applied.at) return
           if (d?.sections && typeof d.sections === 'object') {
             // Порядок окон задаётся в панели (перетаскиванием) — берём его с сервера. Раньше «{...SECTIONS, ...d.sections}»
             // оставляла зашитые окна на старых местах. Зашитые окна, которых сервер не прислал, дописываем в конец.
@@ -98,22 +88,12 @@ export function useSiteContent() {
             }
             setPrivacy(pv)
           }
-          // метка обновления: первую запоминаем, другая — панель обновила сайт
-          if (typeof d.updatedAt === 'number' && d.updatedAt > 0) {
-            if (seenUpdatedAt.at === null) seenUpdatedAt.at = d.updatedAt
-            else if (d.updatedAt !== seenUpdatedAt.at) setSiteUpdated(true)
-          }
-          applied.at = stamp // запоминаем только после успешного разбора: при сбое следующий опрос попробует снова
         })
         .catch(() => {})
 
     load()
-    // опрос живёт, пока страница открыта; в скрытой вкладке проверка откладывается до возврата
-    const timer = setInterval(() => {
-      if (document.visibilityState === 'visible') load()
-    }, POLL_MS)
-    return () => { alive = false; clearInterval(timer) }
+    return () => { alive = false }
   }, [])
 
-  return { sections, sitePages, terms, tariffCards, tariffIntro, introText, privacy, siteUpdated }
+  return { sections, sitePages, terms, tariffCards, tariffIntro, introText, privacy }
 }

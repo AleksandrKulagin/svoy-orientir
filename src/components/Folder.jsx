@@ -3,6 +3,7 @@
 // Папка регистрируется в подсказке «папки кликабельны» (lib/hint.js).
 import { useEffect, useRef, useState } from 'react'
 import { hintRegister, hintUnregister, hintKill } from '../lib/hint.js'
+import { onFolderEffectsClear } from '../lib/folderFx.js'
 import cursor from '../assets/cursor.webp'
 import touch from '../assets/touch.webp'
 
@@ -17,7 +18,9 @@ export default function Folder({ img, cls = '', deco, label, aria, onClick }) {
     if (!el) return undefined
     const e = { el, show: setPlaying }
     hintRegister(e)
-    return () => hintUnregister(e)
+    // закрываем окно — убираем и волну клика, и подсказку с этой папки
+    const offClear = onFolderEffectsClear(() => { setRipples([]); setPlaying(false) })
+    return () => { offClear(); hintUnregister(e) }
   }, [])
   const handleClick = (ev) => {
     // клик по папке — пользователь понял подсказку: гасим её до перезагрузки

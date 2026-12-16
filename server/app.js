@@ -3,7 +3,7 @@
 //   POST /api/enroll                      приём заявки с формы «Записаться» (то, что шлёт src/api.js)
 //   GET  /api/health                      проверка «сервер жив» (для хостинга/мониторинга)
 //   GET  /api/content                     тексты окон, разделы, термины, тарифы, вступление, политика ПДн
-//                                         и метка updatedAt — по ней сайт показывает окно «Сайт был обновлен»
+//                                         и метка updatedAt (время последней правки в панели)
 //   GET  /privacy.html → /privacy          старый адрес политики ПДн теперь редиректит на страницу сайта
 //                                         (/privacy рисует сам сайт из данных панели — без HTML-файла)
 //   GET  /api/media/:файл                 картинки, загруженные в панели (например, фото в «Тарифах»)
@@ -593,7 +593,7 @@ export function createApp(config, { fetchImpl } = {}) {
         terms: content.publicTerms(), tariffs: content.publicTariffs(),
         tariffIntro: content.publicTariffIntro(), intro: content.publicIntro(),
         privacy: content.privacyDoc(), // политика ПДн: страница /privacy рисуется из этих данных
-        updatedAt: content.updatedAt(), // меняется при каждой правке в панели — сайт показывает окно «Сайт был обновлен»
+        updatedAt: content.updatedAt(), // меняется при каждой правке в панели; сайт сам себя не обновляет — правки видны после перезагрузки
       }, corsHeaders(req))
     }
     if (pathname === '/api/media') {

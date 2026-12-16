@@ -1,8 +1,6 @@
 // Политика обработки персональных данных: подзаголовок и пункты (заголовок + абзацы).
-// Пункты можно поднимать, опускать, удалять и добавлять; правки приходят на сайт
-// по общему механизму: страница /privacy рисуется из данных панели (GET /api/content),
-// после сохранения сайт показывает окно «Сайт был обновлен». «Отменить изменения»
-// гаснет, пока правок нет.
+// Пункты можно поднимать, опускать, удалять и добавлять. Страница /privacy рисуется сайтом из данных панели
+// (GET /api/content); правки видны на ней после перезагрузки страницы. «Отменить изменения» гаснет, пока правок нет.
 // Абзацы набираются тем же редактором, что и остальные тексты сайта (жирный, курсив, цвет, списки).
 // Текст каждого пункта живёт внутри редактора (он управляется императивно, как в других карточках),
 // а в состоянии карточки хранятся только заголовки и порядок пунктов: раньше сюда клали строку вместо
@@ -72,7 +70,7 @@ export default function PrivacyCard({ privacy, onSaved }) {
     const secs = rows.map((r) => ({ h: r.h.trim(), p: liveText(r.id).split('\n').map((x) => x.trim()).filter(Boolean) }))
     try {
       await api('/api/admin/privacy', { method: 'PUT', body: { lead, sections: secs } })
-      toast('Политика обработки персональных данных сохранена — страница /privacy обновилась')
+      toast('Политика обработки персональных данных сохранена — на сайте она появится после перезагрузки страницы')
       await onSaved()
     } catch (ex) {
       if (ex.status !== 401) toast(Object.values(ex.data?.fields || {})[0] || ex.message, true)
@@ -87,7 +85,7 @@ export default function PrivacyCard({ privacy, onSaved }) {
         <span className="spacer" />
         <BlockMenu blockKey="privacy" label="политики" onSaved={onSaved} />
       </div>
-      <p className="hint muted">Каждый пункт — заголовок и текст. В тексте можно выделять жирным, курсивом и цветом, а также делать списки с точками, тире и цифрами — кнопками над полем. Правки приходят на сайт так же, как остальные разделы.</p>
+      <p className="hint muted">Каждый пункт — заголовок и текст. В тексте можно выделять жирным, курсивом и цветом, а также делать списки с точками, тире и цифрами — кнопками над полем. Правки видны на сайте после перезагрузки страницы.</p>
       <div className="field">
         <span className="field-label">Подзаголовок</span>
         <input value={lead} maxLength="200" aria-label="Подзаголовок политики" onChange={(e) => setLead(e.target.value)} />
@@ -96,7 +94,7 @@ export default function PrivacyCard({ privacy, onSaved }) {
         {rows.map((s, i) => (
           <div key={s.id} className="pr-row">
             <div className="pr-row-head">
-              <input value={s.h} maxLength="120" placeholder={`Например: ${i + 1}. Контакты оператора`} aria-label={`Заголовок пункта ${i + 1}`} onChange={(e) => setRow(i, { h: e.target.value })} />
+              <input className="fx-pp-h" value={s.h} maxLength="120" placeholder={`Например: ${i + 1}. Контакты оператора`} aria-label={`Заголовок пункта ${i + 1}`} onChange={(e) => setRow(i, { h: e.target.value })} />
               <span className="pr-ops">
                 <button className="btn small" type="button" aria-label="Пункт выше" title="Поднять пункт" disabled={i === 0} onClick={() => moveRow(i, -1)}>↑</button>
                 <button className="btn small" type="button" aria-label="Пункт ниже" title="Опустить пункт" disabled={i === rows.length - 1} onClick={() => moveRow(i, 1)}>↓</button>
@@ -106,6 +104,7 @@ export default function PrivacyCard({ privacy, onSaved }) {
             <RichEditor
               ref={(el) => { if (el) editors.current[s.id] = el; else delete editors.current[s.id] }}
               lists
+              fx="privacy"
               value={s.p}
               rows={4}
               placeholder="Каждая строка — абзац. Пункты списка добавляют кнопки над полем."

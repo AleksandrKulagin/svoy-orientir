@@ -154,7 +154,7 @@ export default function WindowCard({ section, presetPage, pages, palette, sectio
       </div>
       <div className="field">
         <span className="field-label">Текст — каждая строка станет абзацем на сайте</span>
-        <RichEditor ref={textRef} lists value={initial.text} rows={5} placeholder="Каждая строка — отдельный абзац на сайте. Пустая строка пропускается." ariaLabel="Текст окна" onInput={isAdd ? undefined : () => setTick((t) => t + 1)} />
+        <RichEditor ref={textRef} lists fx="window" value={initial.text} rows={5} placeholder="Каждая строка — отдельный абзац на сайте. Пустая строка пропускается." ariaLabel="Текст окна" onInput={isAdd ? undefined : () => setTick((t) => t + 1)} />
       </div>
       {section?.key === 'video' && <p className="hint muted">Это окно показывает список видеофайлов из папки videos, поэтому текст не используется — применяются только название и цвет окна.</p>}
       {error && <p className="error" role="alert">{error}</p>}

@@ -155,11 +155,11 @@ export default function TariffForm({ tariff, palette, onSaved, keyMove, dragStar
       </label>
       <div className="field">
         <span className="field-label">Пункты — каждая строка пункт на карточке</span>
-        <RichEditor ref={itemsRef} fx="accent" value={initial.items} rows={4} placeholder="Каждая строка — пункт." ariaLabel="Пункты тарифа" onInput={() => setTick((t) => t + 1)} />
+        <RichEditor ref={itemsRef} fx="items" value={initial.items} rows={4} placeholder="Каждая строка — пункт." ariaLabel="Пункты тарифа" onInput={() => setTick((t) => t + 1)} />
       </div>
       <div className="tg-grid">
         <label>Плашка (необязательно)
-          <input value={badge} maxLength="120" placeholder="Необязательная плашка на карточке" aria-label="Плашка" onChange={(e) => setBadge(e.target.value)} />
+          <input className="fx-badge" value={badge} maxLength="120" placeholder="Необязательная плашка на карточке" aria-label="Плашка" onChange={(e) => setBadge(e.target.value)} />
         </label>
         <label>Цвет карточки
           <SiteSelect options={palette.map((p) => ({ value: p.key, label: p.label, swatch: p.hex }))} value={color} ariaLabel="Цвет карточки" onChange={setColor} />

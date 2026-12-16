@@ -256,3 +256,45 @@ test('остановка сервера дожидается записи ист
   assert.ok(history.intro?.length >= 2, 'снимок «до» и снимок «после» уже на диске')
   assert.deepEqual(history.intro[history.intro.length - 1].data.hero, ['Правка перед остановкой'])
 })
+
+// ───── оформление панели и сайта: защита от возврата прежних дефектов ─────
+
+const ROOT_DIR = new URL('../../', import.meta.url).pathname
+const readSrc = (rel) => fs.readFileSync(path.join(ROOT_DIR, rel), 'utf8')
+
+test('панель: панель инструментов редактора не прокручивается (иначе обрезаются выпадающие списки шрифта и цвета)', () => {
+  const css = readSrc('admin/src/admin.css')
+  const bar = /\.rte-bar \{([^}]*)\}/.exec(css)?.[1] || ''
+  assert.match(bar, /flex-wrap: wrap/, 'кнопки переносятся')
+  assert.doesNotMatch(css, /\.rte-bar[^{]*\{[^}]*overflow/, 'у панели инструментов нет overflow — он режет всплывающие списки')
+})
+
+test('панель: кнопка сброса называется «Убрать оформление» и ставит основной шрифт и цвет', () => {
+  const src = readSrc('admin/src/components/RichEditor.jsx')
+  assert.match(src, /✕<\/span> Убрать оформление<\/button>/)
+  assert.match(src, /\['ff-main', 'tc-ink'\]/, 'сброс явно ставит --font-main (ff-main) и --ink (tc-ink)')
+  assert.match(readSrc('src/styles.css'), /\.ff-main \{\s*font-family: var\(--font-main\);/, 'на сайте у ff-main есть стиль')
+})
+
+test('панель: у строки и поля переименования раздела скругление calc(var(--radius) - 1px)', () => {
+  const css = readSrc('admin/src/admin.css')
+  assert.match(css, /\.pg-rename \{[^}]*border-radius: calc\(var\(--radius\) - 1px\);/)
+  assert.match(css, /\.pg-rename input \{[^}]*border-radius: calc\(var\(--radius\) - 1px\);/)
+})
+
+test('панель: поля набраны шрифтами сайта (значения из styles.css), а в общих правилах нет «выдуманных»', () => {
+  const css = readSrc('admin/src/admin.css')
+  for (const [cls, re] of [
+    ['fx-intro', /font-family: var\(--font-accent\); font-size: 16px; font-weight: 400/],
+    ['fx-promo', /font-family: var\(--font-accent\); font-size: 20\.8px; font-weight: 700/],
+    ['fx-sand', /font-family: var\(--font-main\); font-size: 24px; font-weight: 700/],
+    ['fx-window', /font-family: var\(--font-main\); font-size: 16px; font-weight: 400; line-height: 1\.55/],
+  ]) assert.match(css, new RegExp(`\\.rte-area\\.${cls}\\s*\\{[^}]*${re.source}`), cls)
+})
+
+test('сайт: правки из панели видны только после перезагрузки (без опроса сервера и окна об обновлении)', () => {
+  const hook = readSrc('src/hooks/useSiteContent.js')
+  assert.doesNotMatch(hook, /setInterval|visibilitychange|setSiteUpdated/, 'сайт не опрашивает сервер')
+  assert.equal(fs.existsSync(path.join(ROOT_DIR, 'src/components/UpdateNotice.jsx')), false, 'окна «Сайт был обновлен» больше нет')
+  assert.doesNotMatch(readSrc('src/App.jsx'), /UpdateNotice|siteUpdated/)
+})

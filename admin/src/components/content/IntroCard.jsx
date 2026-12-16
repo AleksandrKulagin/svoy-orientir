@@ -109,16 +109,16 @@ export default function IntroCard({ intro, onSaved }) {
       <p className="hint muted">Это первый экран страницы: афиша с вступлением под ней, фотографии с текстом рядом и плашка «Материалы сезона». Выделите часть строки и примените жирный, курсив, шрифт или цвет кнопками над полем.</p>
       <div className="field">
         <span className="field-label">Вступление под афишей</span>
-        <RichEditor ref={heroRef} value={initialHero} rows={9} fx="accent" placeholder="Каждая строка — абзац." ariaLabel="Вступление под афишей" leadStars onInput={track} />
+        <RichEditor ref={heroRef} value={initialHero} rows={9} fx="intro" placeholder="Каждая строка — абзац." ariaLabel="Вступление под афишей" leadStars onInput={track} />
       </div>
       <div className="in-grid">
         <div className="field">
           <span className="field-label">Текст рядом с фотографиями</span>
-          <RichEditor ref={promoRef} value={initialPromo} rows={3} fx="accent-bold" ariaLabel="Текст рядом с фотографиями" leadStars onInput={track} />
+          <RichEditor ref={promoRef} value={initialPromo} rows={3} fx="promo" ariaLabel="Текст рядом с фотографиями" leadStars onInput={track} />
         </div>
         <div className="field">
           <span className="field-label">Плашка «Материалы сезона» — каждая строка — строка плашки</span>
-          <RichEditor ref={sandRef} value={initialSand} rows={3} placeholder={'МАТЕРИАЛЫ СЕЗОНА ДЛЯ РОДИТЕЛЕЙ,\nСПЕЦИАЛИСТОВ И ПОДРУЧНЫЙ'} ariaLabel="Плашка «Материалы сезона»" onInput={track} />
+          <RichEditor ref={sandRef} fx="sand" value={initialSand} rows={3} placeholder={'МАТЕРИАЛЫ СЕЗОНА ДЛЯ РОДИТЕЛЕЙ,\nСПЕЦИАЛИСТОВ И ПОДРУЧНЫЙ'} ariaLabel="Плашка «Материалы сезона»" onInput={track} />
         </div>
       </div>
 

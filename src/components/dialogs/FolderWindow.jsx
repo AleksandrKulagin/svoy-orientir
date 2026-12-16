@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { clearFolderEffects } from '../../lib/folderFx.js'
 
 const FOCUSABLE = 'button, input, textarea, select, a[href], [tabindex="0"]'
 const CLOSE_MS = 140 // = --t-out в styles.css (.overlay)
@@ -13,6 +14,8 @@ export default function FolderWindow({ title, color, onClose, panelClass = '', v
   const close = useCallback(() => {
     if (closingRef.current) return
     closingRef.current = true
+    // гасим волну/подсказку до начала затухания, чтобы круги не были видны при закрытии
+    clearFolderEffects()
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return onClose()
     setClosing(true)
     setTimeout(onClose, CLOSE_MS)
@@ -37,6 +40,8 @@ export default function FolderWindow({ title, color, onClose, panelClass = '', v
       document.removeEventListener('keydown', onKey)
       document.body.style.overflow = ''
       opener?.focus?.({ preventScroll: true })
+      // окно могли убрать из App без вызова close() (например, при смене данных)
+      clearFolderEffects()
     }
   }, [])
 

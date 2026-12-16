@@ -14,4 +14,21 @@ window.addEventListener('dragover', (e) => {
 })
 window.addEventListener('drop', (e) => { if (hasFiles(e) && !e.target.closest?.('.dz')) e.preventDefault() })
 
+// Пока над страницей тащат файл, на <html> стоит класс is-filedrag: зоны загрузки картинок подсвечиваются
+// («Бросьте файл сюда»), и сразу видно, куда его можно отпустить. dragover приходит, пока файл над окном;
+// как только он ушёл (или его отпустили) — класс снимается
+let dragTimer = null
+const stopFileDrag = () => { clearTimeout(dragTimer); document.documentElement.classList.remove('is-filedrag') }
+const keepFileDrag = (e) => {
+  if (!hasFiles(e)) return
+  document.documentElement.classList.add('is-filedrag')
+  clearTimeout(dragTimer)
+  dragTimer = setTimeout(stopFileDrag, 700)
+}
+window.addEventListener('dragenter', keepFileDrag)
+window.addEventListener('dragover', keepFileDrag)
+window.addEventListener('dragleave', (e) => { if (!e.relatedTarget) stopFileDrag() }) // файл ушёл за границу окна
+window.addEventListener('drop', stopFileDrag)
+window.addEventListener('dragend', stopFileDrag)
+
 createRoot(document.getElementById('root')).render(<ErrorBoundary><App /></ErrorBoundary>)

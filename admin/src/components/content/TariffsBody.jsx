@@ -171,7 +171,7 @@ export default function TariffsBody({ tariffIntro, tariffs, palette, onSaved }) 
           <BlockMenu blockKey="tariff-intro" label="текста раздела «Тарифы»" onSaved={onSaved} />
         </div>
         <p className="hint muted">Один блок на весь раздел: каждая строка — абзац. Пункты с точками, тире или цифрами — кнопками над полем. Выделите часть строки и примените оформление.</p>
-        <RichEditor ref={textRef} lists fx="accent" value={initialText} rows={8} placeholder="Каждая строка — абзац. Пункты списка добавляют кнопки над полем." ariaLabel="Текст раздела «Тарифы»" onInput={() => setTick((t) => t + 1)} />
+        <RichEditor ref={textRef} lists fx="tariff" value={initialText} rows={8} placeholder="Каждая строка — абзац. Пункты списка добавляют кнопки над полем." ariaLabel="Текст раздела «Тарифы»" onInput={() => setTick((t) => t + 1)} />
         <div className="field">
           <span className="field-label">Фото раздела — перетащите файл на карточку или выберите его кнопкой; оно сохраняется сразу</span>
           <div className="imgdrop-grid imgdrop-one">
@@ -265,7 +265,7 @@ function AddTariffBar({ palette, onSaved }) {
               <SiteSelect options={palette.map((p) => ({ value: p.key, label: p.label, swatch: p.hex }))} value={color} ariaLabel="Цвет карточки" onChange={setColor} />
             </label>
             <label>Плашка (необязательно)
-              <input maxLength="120" value={badge} onChange={(e) => setBadge(e.target.value)} placeholder="Необязательная плашка на карточке" aria-label="Плашка" />
+              <input className="fx-badge" maxLength="120" value={badge} onChange={(e) => setBadge(e.target.value)} placeholder="Необязательная плашка на карточке" aria-label="Плашка" />
             </label>
           </div>
           <label>Короткое описание
@@ -273,7 +273,7 @@ function AddTariffBar({ palette, onSaved }) {
           </label>
           <div className="field">
         <span className="field-label">Пункты — каждая строка пункт на карточке</span>
-        <RichEditor ref={itemsRef} fx="accent" value="" rows={3} placeholder="Каждая строка — пункт на карточке." ariaLabel="Пункты тарифа" />
+        <RichEditor ref={itemsRef} fx="items" value="" rows={3} placeholder="Каждая строка — пункт на карточке." ariaLabel="Пункты тарифа" />
       </div>
           <div className="detail-actions">
             <button className="btn primary" type="submit">Создать тариф</button>

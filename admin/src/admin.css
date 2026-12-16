@@ -19,6 +19,7 @@
   --mint: #e1f0eb;        /* мятная заливка и её текст — как у меню на сайте */
   --mint-ink: #19786f;
   --danger: #a12a2a;
+  --status-new: #9a6a24;  /* тёплый песочный оттенок статуса «Новая» */
   --focus: #1c7a6a;
   --radius: 14px;
   --font-main: 'Tilda Sans VF', 'Onest', system-ui, sans-serif;   /* как на сайте */
@@ -134,15 +135,18 @@ textarea { resize: vertical; }
 .ss-opt.is-picked { background: var(--mint); color: var(--mint-ink); font-weight: 700; }
 .ss-opt .ss-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ss-opt .ss-swatch { width: 12px; height: 12px; }
-.ss-mini .ss-pop { max-height: 240px; }
+/* список мини-выбора (шрифт, цвет) не уже самого длинного пункта: раньше «Акцентный» обрезался до «Акцентн…» */
+.ss-mini .ss-pop { max-height: 240px; right: auto; min-width: 100%; width: max-content; max-width: 260px; }
 .ss-filter .ss-btn, .ss-status .ss-btn { border-radius: 10px; }
-/* компактное поле статуса в карточке заявки: сам список — шире, названия статусов целиком */
-.ss-status .ss-pop { min-width: 220px; right: auto; }
+/* раскрытый список статуса — во всю ширину поля, как соседние поля карточки */
+.ss-status .ss-pop { width: 100%; min-width: 0; }
 
 /* ───── Мини-редактор текста ───── */
 .rte { display: grid; gap: 8px; }
 /* все инструменты — в один ряд: кнопки компактные, перенос запрещён */
-.rte-bar { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; padding-bottom: 2px; }
+/* кнопки переносятся на следующую строку, а не прокручиваются: у блока с прокруткой выпадающие списки «Шрифт» и «Цвет»
+   обрезались бы по краям панели и пункты нельзя было выбрать */
+.rte-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .rte-btn { font-size: 14px; min-width: 34px; height: 32px; padding: 0 11px; }
 .rte-btn b { font-weight: 800; }
 /* «включено» — сплошная зелёная заливка, как у активной вкладки: отличается от наведения (оно лишь чуть темнее мяты) */
@@ -150,7 +154,7 @@ textarea { resize: vertical; }
 .rte-btn.is-on:hover { filter: brightness(1.12); }
 .rte-list svg { display: block; }
 .rte-sep { width: 1px; height: 22px; background: var(--line); flex: none; }
-.rte-clear { justify-content: center; }
+.rte-clear { padding: 0 14px 0 11px; font-size: 13px; gap: 7px; }
 .rte-clear-x { font-size: 14px; line-height: 1; }
 .ss-mini .ss-btn { height: 32px; padding: 0 12px; font-size: 13px; gap: 6px; }
 .ss-mini .ss-btn svg { width: 12px; height: 12px; }
@@ -172,12 +176,22 @@ textarea { resize: vertical; }
   pointer-events: none;
 }
 .rte-area .ff-accent { font-family: var(--font-accent); }
-/* текст в полях — теми же шрифтами, что на сайте: вступление и тексты тарифов — акцентным, остальное — основным */
-.rte-area.fx-accent { font-family: var(--font-accent); font-size: 15.2px; line-height: 1.3; }
-.rte-area.fx-accent-bold { font-family: var(--font-accent); font-size: 17px; font-weight: 700; line-height: 1.3; }
-input.fx-label { font-family: var(--font-accent); font-weight: 700; }          /* название папки-окна — как подпись папки */
-input.fx-name { font-family: var(--font-accent); font-weight: 600; }           /* название тарифа — как на карточке */
-input.fx-tintro { font-family: var(--font-accent); font-weight: 700; }         /* короткое описание тарифа — как на карточке */
+.rte-area .ff-main { font-family: var(--font-main); }
+
+/* ───── Текст в полях — теми же шрифтом, размером и интервалом строк, что на сайте ─────
+   Значения сняты с сайта (рядом — его селектор). Основной шрифт — --font-main (Tilda Sans), акцентный — --font-accent (Balsamiq Sans). */
+.rte-area.fx-intro   { font-family: var(--font-accent); font-size: 16px; font-weight: 400; line-height: 1.25; }   /* .intro — вступление под афишей */
+.rte-area.fx-promo   { font-family: var(--font-accent); font-size: 20.8px; font-weight: 700; line-height: 1.2; } /* .promo-text — текст рядом с фото */
+.rte-area.fx-sand    { font-family: var(--font-main); font-size: 24px; font-weight: 700; line-height: 1.2; text-align: center; } /* .sand — плашка */
+.rte-area.fx-tariff  { font-family: var(--font-accent); font-size: 15.2px; font-weight: 400; line-height: 1.25; } /* .ti-text — текст раздела «Тарифы» */
+.rte-area.fx-items   { font-family: var(--font-accent); font-size: 14.4px; font-weight: 400; line-height: 1.5; }  /* .t-list — пункты тарифа */
+.rte-area.fx-window  { font-family: var(--font-main); font-size: 16px; font-weight: 400; line-height: 1.55; }    /* текст в окне-разделе */
+.rte-area.fx-privacy { font-family: var(--font-main); font-size: 16px; font-weight: 400; line-height: 1.5; }     /* .pp-card p — текст политики */
+input.fx-label  { font-family: var(--font-accent); font-size: 20px; font-weight: 700; }   /* .label — подпись папки */
+input.fx-name   { font-family: var(--font-accent); font-size: 18px; font-weight: 600; }   /* .t-name — название тарифа */
+input.fx-tintro { font-family: var(--font-accent); font-size: 16px; font-weight: 700; }   /* .t-intro — описание тарифа */
+input.fx-badge  { font-family: var(--font-main); font-size: 14px; font-weight: 700; }     /* .t-badge — плашка тарифа */
+input.fx-pp-h   { font-family: var(--font-main); font-size: 17.92px; font-weight: 700; }  /* .pp-card h2 — заголовок пункта политики */
 .rte-area .tc-ink { color: #343a36; }
 .rte-area .tc-mint { color: #19786f; }
 .rte-area .tc-green { color: #2d4b46; }
@@ -292,7 +306,7 @@ label > input, label > select, label > textarea, .field > input { color: var(--i
 .stat-n { font-size: 30px; font-weight: 700; line-height: 1.1; }
 .stat-l { font-size: 14px; color: var(--muted); }
 .stat-sub { font-size: 12px; color: var(--muted); }
-.stat.attention .stat-n { color: #b45309; }
+.stat.attention .stat-n { color: var(--status-new); }
 
 /* ───── Заявки ─────
    Сводка, панель поиска, таблица и пагинатор — разделы страницы заявок:
@@ -319,7 +333,7 @@ tbody tr:last-child td { border-bottom: 0; }
 tbody tr { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 tbody tr:active { background: #f3efe5; }
 tbody tr:hover { background: #fcfbf7; }
-tbody tr.is-new td:first-child { box-shadow: inset 4px 0 0 #d97706; }
+tbody tr.is-new td:first-child { box-shadow: inset 4px 0 0 var(--status-new); }
 td.num { color: var(--muted); font-variant-numeric: tabular-nums; }
 td.date { white-space: nowrap; font-size: 14px; }
 td.name { font-weight: 600; }
@@ -336,12 +350,24 @@ td.note { color: var(--muted); font-size: 14px; max-width: 240px; }
 }
 .empty { padding: 40px 20px; text-align: center; margin: 0; }
 
-/* статус заявки — цветная плашка (не dropdown): сменить статус можно в карточке заявки */
-.status-pill { display: inline-block; padding: 4px 12px; border-radius: 999px; font-size: 13px; font-weight: 700; white-space: nowrap; }
-.s-new { background-color: #fef3c7; color: #92400e; }
-.s-in_progress { background-color: #dbeafe; color: #1e40af; }
-.s-done { background-color: #dcfce7; color: #166534; }
-.s-canceled { background-color: #e7e5e4; color: #57534e; }
+/* статус заявки — цветная плашка (не dropdown): сменить статус можно в карточке заявки.
+   Цвета — приглушённые оттенки палитры сайта (тёплый песок, мятно-зелёный бренда,
+   зелёный «кактус» и красный опасности), по той же формуле, что и чипы тарифов. */
+.status-pill {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  background: color-mix(in srgb, var(--sc) 14%, #fff);
+  color: color-mix(in srgb, var(--sc) 85%, #000);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sc) 32%, transparent);
+}
+.s-new { --sc: var(--status-new); }
+.s-in_progress { --sc: var(--brand); }
+.s-done { --sc: #47743a; }
+.s-canceled { --sc: var(--danger); }
 
 /* ───── Вкладки панели ───── */
 .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -386,8 +412,8 @@ td.note { color: var(--muted); font-size: 14px; max-width: 240px; }
 .pg-ops { margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .btn.small { padding: 6px 14px; font-size: 13px; }
 /* строка переименования — та же шапка (цвет var(--card) и скругление сверху): блок остаётся скруглённым, заголовок того же цвета */
-.pg-rename { display: flex; gap: 8px; padding: 13px 16px; background: var(--card); border-bottom: 1px solid var(--line); border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0; }
-.pg-rename input { flex: 1; min-width: 0; }
+.pg-rename { display: flex; gap: 8px; padding: 13px 16px; background: var(--card); border-bottom: 1px solid var(--line); border-radius: calc(var(--radius) - 1px); }
+.pg-rename input { flex: 1; min-width: 0; border-radius: calc(var(--radius) - 1px); }
 .pg-confirm { margin: 0; border: 0; border-radius: 0; border-bottom: 1px solid #e3c4c4; background: #fdf6f6; }
 .pgroup > .error { margin: 0; padding: 10px 16px 0; }
 .pg-windows { padding: 14px 16px; display: grid; gap: 12px; background: #f8f4ec; border-radius: 0 0 calc(var(--radius) - 1px) calc(var(--radius) - 1px); } /* развёрнутый раздел скруглён снизи так же, как сверху: внутренняя подложка повторяет скругление рамки */
@@ -699,42 +725,70 @@ dialog::backdrop { background: #1c2a27a6; }
    страницу шире экрана телефона. min-width: 0 позволяет им сжиматься (панель инструментов при этом прокручивается вбок) */
 #tab-content > *, #tab-privacy > *, .intro-card > *, .privacy-card > *, .field, .rte, .imgdrop, .imgdrop-grid, .pr-row, .pr-row > *, .in-grid > * { min-width: 0; }
 
-/* ───── Карточка картинки с перетаскиванием файла ───── */
+/* ───── Карточка картинки с перетаскиванием файла ─────
+   Сама картинка — зона загрузки: подсказка на ней видна всегда, клик открывает выбор файла. Пока над страницей тащат файл
+   (общий обработчик в main.jsx ставит на <html> класс is-filedrag), все зоны подсвечиваются, а зона под курсором — сильнее. */
 .imgdrop-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); gap: 12px; }
 .imgdrop-grid.imgdrop-one { grid-template-columns: minmax(0, 360px); }
 .imgdrop {
   position: relative;
   display: flex; flex-direction: column; gap: 8px;
   padding: 12px;
-  border: 2px dashed #cfc8b8;
+  border: 1px solid var(--line);
   border-radius: 14px;
   background: #faf8f3;
-  transition: border-color .15s, background-color .15s;
+  transition: border-color .15s, box-shadow .15s;
 }
-.imgdrop.is-over { border-color: var(--brand); background: var(--mint); }
+.imgdrop.is-over { border-color: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 28%, transparent); }
 .imgdrop-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; color: var(--ink); font-size: 14px; line-height: 1.25; }
 .imgdrop-tag { flex: none; padding: 2px 9px; border-radius: 999px; background: #efeadf; color: var(--muted); font-size: 12px; font-weight: 700; white-space: nowrap; }
 .imgdrop-tag.is-custom { background: var(--mint); color: var(--mint-ink); }
-/* превью одной формы у всех карточек: картинка показана целиком (contain), без обрезки и растяжения */
-.imgdrop-preview { position: relative; aspect-ratio: 4 / 3; border-radius: 10px; background: #efeadf; overflow: hidden; }
-.imgdrop-preview img { display: block; width: 100%; height: 100%; object-fit: contain; }
+
+/* зона = картинка + полоса-подсказка под ней; клик и перетаскивание работают на всей зоне.
+   Картинка показана целиком (contain), у всех карточек одной формы — подсказка её не закрывает */
+.imgdrop-zone { position: relative; display: flex; flex-direction: column; border-radius: 10px; background: #efeadf; overflow: hidden; cursor: pointer; }
+.imgdrop-pic { position: relative; aspect-ratio: 4 / 3; overflow: hidden; } /* размер зоны не зависит от пропорций самой картинки */
+.imgdrop-pic img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; }
+.imgdrop-zone:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+.imgdrop-cta {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 9px 12px;
+  background: var(--mint); color: var(--mint-ink);
+  font-size: 13px; font-weight: 700; text-align: center; line-height: 1.2;
+  transition: background-color .15s, color .15s;
+}
+.imgdrop-cta svg { flex: none; }
+.imgdrop-zone:hover .imgdrop-cta, .imgdrop-zone:focus-visible .imgdrop-cta { background: var(--brand); color: #fff; }
+
+/* завеса поверх зоны: подсказки о перетаскивании, загрузке и результате (виден ровно один вариант) */
 .imgdrop-veil {
   position: absolute; inset: 0;
-  display: grid; place-items: center;
-  padding: 12px;
-  background: color-mix(in srgb, var(--brand) 82%, transparent);
-  color: #fff; font-weight: 700; text-align: center; font-size: 14px;
+  display: grid; place-items: center; padding: 12px;
+  background: color-mix(in srgb, var(--brand) 96%, transparent); color: #fff;
+  font-weight: 700; text-align: center;
   opacity: 0; pointer-events: none;
   transition: opacity .15s;
 }
-.imgdrop.is-over .imgdrop-veil, .imgdrop.is-busy .imgdrop-veil { opacity: 1; }
+.imgdrop-veil .v { display: none; flex-direction: column; align-items: center; gap: 10px; font-size: 15px; line-height: 1.25; }
+.imgdrop.is-over .imgdrop-veil, .imgdrop.is-busy .imgdrop-veil, .imgdrop.is-done .imgdrop-veil { opacity: 1; }
+.imgdrop.is-over .v-over, .imgdrop.is-busy .v-busy, .imgdrop.is-done .v-done { display: flex; }
+.imgdrop.is-done .imgdrop-veil { background: color-mix(in srgb, #2f8f5b 97%, transparent); }
+/* файл тащат над страницей, но не над этой карточкой: зона приглашает бросить файл — светлая завеса и пунктирная рамка */
+html.is-filedrag .imgdrop:not(.is-over):not(.is-busy):not(.is-done) .imgdrop-veil { opacity: 1; background: color-mix(in srgb, var(--mint) 93%, transparent); color: var(--mint-ink); }
+html.is-filedrag .imgdrop:not(.is-over):not(.is-busy):not(.is-done) .v-ready { display: flex; }
+html.is-filedrag .imgdrop:not(.is-busy):not(.is-done) .imgdrop-zone { outline: 3px dashed var(--brand); outline-offset: -3px; }
+.imgdrop-spin { width: 34px; height: 34px; border-radius: 50%; border: 4px solid #ffffff55; border-top-color: #fff; animation: imgdrop-spin .8s linear infinite; }
+@keyframes imgdrop-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .imgdrop-spin { animation-duration: 3s; } }
+
+.imgdrop-file { margin: 0; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.imgdrop-file b { color: var(--ink); font-weight: 700; }
 .imgdrop-hint { margin: 0; }
 .imgdrop-size { color: var(--ink); }
-.imgdrop-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: auto; } /* кнопки прижаты к низу: в соседних карточках они на одной высоте */
-.imgdrop-actions .btn-file { flex: 1 1 auto; }
-.imgdrop-drop { margin: 0; font-size: 12px; text-align: center; }
-@media (hover: none) { .imgdrop-drop { display: none; } } /* на сенсорных экранах файл не перетащить — подсказка не нужна */
-.imgdrop .error { font-size: 13px; }
+/* две кнопки — одной ширины (на всю карточку), одна под другой; кнопки прижаты к низу: в соседних карточках они на одной высоте */
+.imgdrop-actions { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: auto; }
+.imgdrop-actions .btn { width: 100%; }
+.imgdrop-error { margin: 0; font-size: 13px; }
 
 /* граница ошибок: вместо пустого экрана — сообщение и кнопка */
 .boundary { max-width: 520px; margin: 12vh auto; padding: 28px; display: grid; gap: 12px; justify-items: start; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 8px 26px #1c2a2714; }
@@ -773,9 +827,6 @@ dialog::backdrop { background: #1c2a27a6; }
   .pr-row-head { flex-wrap: wrap; }
   .add-section-bar { justify-items: stretch; }
   #tab-content, #tab-privacy { gap: 20px; }
-  /* тулбар мини-редактора не переносится, но на узком экране можно докрутить вбок */
-  .rte-bar { overflow-x: auto; padding-bottom: 2px; }
-
   /* сводка — одна строка с прокруткой вбок, а не полэкрана карточек */
   .stats { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-inline: 14px; margin: 0 -14px; padding: 2px 14px 6px; scrollbar-width: none; }
   .stats::-webkit-scrollbar { display: none; }
@@ -788,7 +839,7 @@ dialog::backdrop { background: #1c2a27a6; }
   table, tbody { display: block; }
   tbody tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 12px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
   tbody tr:last-child { border-bottom: 0; }
-  tbody tr.is-new { box-shadow: inset 4px 0 0 #d97706; }
+  tbody tr.is-new { box-shadow: inset 4px 0 0 var(--status-new); }
   tbody tr.is-new td:first-child { box-shadow: none; }
   td { display: flex; gap: 10px; align-items: baseline; width: 100%; padding: 0; border: 0; }
   td::before { content: attr(data-label); flex: 0 0 64px; font-size: 12px; color: var(--muted); }

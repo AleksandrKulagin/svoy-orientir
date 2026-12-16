@@ -2,7 +2,7 @@
 // разделы страницы, «Наверх», подвал, окна-диалоги и страница политики ПДн (/privacy).
 // Вся вёрстка живёт в components/, логика данных и прокрутки — в hooks/, зашитые тексты
 // и картинки — в data/constants.js.
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import './styles.css'
 import Header from './components/Header.jsx'
 import MobileMenu from './components/MobileMenu.jsx'
@@ -10,10 +10,9 @@ import Hero from './components/Hero.jsx'
 import Promo from './components/Promo.jsx'
 import SectionPage from './components/sections/SectionPage.jsx'
 import ToTop from './components/ToTop.jsx'
-import Footer from './components/Footer.jsx'
+import Footer, { FOOTER_SCROLL_KEY } from './components/Footer.jsx'
 import Dialog from './components/dialogs/Dialog.jsx'
 import EnrollDialog from './components/dialogs/EnrollDialog.jsx'
-import UpdateNotice from './components/UpdateNotice.jsx'
 import PrivacyPage from './components/PrivacyPage.jsx'
 import { useSiteContent } from './hooks/useSiteContent.js'
 import { useScrollSpy } from './hooks/useScrollSpy.js'
@@ -32,17 +31,33 @@ export default function App() {
   const [menuOpen, setMenuOpen] = useMobileMenu()
 
   // контент, правящийся в админ-панели (окна, разделы, глоссарий, тарифы, тексты, политика)
-  const { sections, sitePages, terms, tariffCards, tariffIntro, introText, privacy, siteUpdated } = useSiteContent()
+  const { sections, sitePages, terms, tariffCards, tariffIntro, introText, privacy } = useSiteContent()
   const NAV = navFromPages(sitePages)
   const { scrolled, showTop, activeId } = useScrollSpy(NAV.map(([id]) => id))
 
+  // Перешли в подвал политики и выбрали раздел: после загрузки главной прокручиваем к нему.
+  // Сам якорь index.html убирает из адреса, чтобы страница всегда открывалась сверху.
+  useEffect(() => {
+    if (isPrivacyPath()) return undefined
+    let id = ''
+    try {
+      id = sessionStorage.getItem(FOOTER_SCROLL_KEY) || ''
+      if (id) sessionStorage.removeItem(FOOTER_SCROLL_KEY)
+    } catch { /* ignore */ }
+    if (!id) return undefined
+    const raf = requestAnimationFrame(() => {
+      document.getElementById(id)?.scrollIntoView()
+    })
+    return () => cancelAnimationFrame(raf)
+  }, [])
+
   // страница политики ПДн: обычный адрес сайта, данные — те же, что и у остальных разделов;
-  // правки в панели приводят к появлению окна «Сайт был обновлен» и к обновлению текста
+  // правки из панели видны после перезагрузки страницы
   if (isPrivacyPath()) {
     return (
       <div className="wrap">
         <PrivacyPage privacy={privacy} />
-        {siteUpdated && <UpdateNotice />}
+        <Footer nav={NAV} onHomePage={false} />
       </div>
     )
   }
@@ -99,7 +114,6 @@ export default function App() {
         : <Dialog data={open} sections={sections} terms={terms} onClose={() => setOpen(null)} />)}
 
       {/* панель обновила сайт, пока он открыт: заблюреное окно с кнопкой «Обновить страницу» */}
-      {siteUpdated && <UpdateNotice />}
     </div>
   )
 }
