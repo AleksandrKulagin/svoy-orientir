@@ -4578,14 +4578,16 @@ ol.rl {
    ==========================================================================
    Окно показывает колоду карточек. У каждой пробы две обычные прямоугольные
    карточки: бордовая — «Исходное положение», зелёная — «Действие». При смене
-   пробы карточки плавно «сдаются» из колоды (слева и справа), а кнопка
+   пробы карточки плавно «сдаются» из колоды, а кнопка
    «Перетасовать колоду» сначала собирает их обратно и тасует колоду.
    Цвета карточек — фирменные цвета сайта: red #6a1420 и cactus #47743a. */
 .opanel.diag-panel {
   background: #fbf8f2;
-  /* карточки во время «сдачи» выезжают из колоды за пределы сетки — не даём им
-     появляться горизонтальной прокрутке; по вертикали окно по-прежнему прокручивается */
-  overflow-x: hidden;
+  /* окно — колонка: шапка сверху неподвижна, прокручивается только содержимое
+     под ней; горизонтальной прокрутки нет */
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 .diag {
@@ -4593,11 +4595,12 @@ ol.rl {
   --diag-green: #47743a;
   --diag-cream: #fff8ef;
   --diag-ink: #264641;
-  min-height: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 16px;
-  padding: 26px 28px 24px;
+  padding: 26px 0 0;
   color: var(--ink);
   background:
     radial-gradient(circle at 92% 0, rgba(225, 240, 235, .95), transparent 32%),
@@ -4610,7 +4613,24 @@ ol.rl {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 10px 14px;
-  padding-right: 46px; /* не наезжаем на круглую кнопку закрытия окна */
+  flex: none;
+  /* слева — отступ содержимого; справа оставлено место под круглую кнопку
+     закрытия окна (она лежит поверх панели), поэтому текст с ней не пересекается */
+  padding: 0 74px 0 28px;
+}
+
+/* прокручиваемая часть под шапкой: закрывающая кнопка и счётчик остаются сверху,
+   а текст и карточки не заезжают под них */
+.diag-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 0 28px 24px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .diag-heading {
@@ -4623,6 +4643,7 @@ ol.rl {
   margin: 0;
   font: 700 1rem/1.2 var(--font-accent);
   color: #7a5a1f;
+  overflow-wrap: anywhere;
 }
 
 .diag-title {
@@ -4630,6 +4651,7 @@ ol.rl {
   font: 700 clamp(1.55rem, 2.3vw, 2.05rem)/1.15 var(--font-accent);
   color: var(--diag-ink);
   text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 
 .diag-counter {
@@ -4655,6 +4677,8 @@ ol.rl {
 
 .diag-intro {
   display: grid;
+  /* колонка не может раздуться от длинного слова в тексте: всё переносится по ширине окна */
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
 
@@ -4663,6 +4687,7 @@ ol.rl {
   flex-wrap: wrap;
   align-items: baseline;
   gap: 4px 10px;
+  min-width: 0;
   margin: 0;
   padding: 10px 14px;
   border: 1px solid #e3d5bd;
@@ -4687,6 +4712,7 @@ ol.rl {
 }
 
 .diag-ref {
+  min-width: 0;
   margin: 0;
   padding: 9px 14px;
   border-radius: 12px;
@@ -4695,6 +4721,7 @@ ol.rl {
   font-size: .88rem;
   font-weight: 600;
   line-height: 1.45;
+  overflow-wrap: anywhere;
 }
 
 .diag-stage {
@@ -4923,6 +4950,7 @@ ol.rl {
 
 .diag-progress {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   gap: 6px;
 }
@@ -4957,24 +4985,27 @@ ol.rl {
 @keyframes diag-deal-pos {
   0% {
     opacity: 0;
-    transform: translate(64%, -16%) rotate(-10deg) scale(.72);
+    /* только лёгкий сдвиг вниз и уменьшение: карточка появляется из колоды,
+       но не выходит за пределы своего блока и не задевает заголовок даже
+       на узком экране, когда занимает всю ширину */
+    transform: translateY(8px) scale(.86);
   }
-  45% { opacity: 1; }
+  50% { opacity: 1; }
   100% {
     opacity: 1;
-    transform: translate(0, 0) rotate(0) scale(1);
+    transform: translateY(0) scale(1);
   }
 }
 
 @keyframes diag-deal-act {
   0% {
     opacity: 0;
-    transform: translate(-64%, -10%) rotate(10deg) scale(.72);
+    transform: translateY(8px) scale(.86);
   }
-  45% { opacity: 1; }
+  50% { opacity: 1; }
   100% {
     opacity: 1;
-    transform: translate(0, 0) rotate(0) scale(1);
+    transform: translateY(0) scale(1);
   }
 }
 
@@ -5017,11 +5048,16 @@ ol.rl {
 @media (max-width: 760px) {
   .diag {
     gap: 14px;
-    padding: 20px 18px 22px;
+    padding: 20px 0 0;
   }
 
   .diag-head {
-    padding-right: 44px;
+    padding: 0 62px 0 18px;
+  }
+
+  .diag-scroll {
+    gap: 14px;
+    padding: 0 18px 22px;
   }
 
   .diag-title {
@@ -5088,5 +5124,57 @@ ol.rl {
   .diag-btn,
   .diag-progress span {
     transition: none;
+  }
+}
+
+/* очень узкие экраны (например, Galaxy Fold в сложенном виде): заголовок
+   уменьшаем, чтобы длинное слово не вылезало из своей колонки к кнопке закрытия */
+@media (max-width: 340px) {
+  .diag-title {
+    font-size: 1.3rem;
+  }
+
+  .diag-kicker {
+    font-size: .92rem;
+  }
+}
+
+/* Низкое окно в горизонтальной ориентации (телефон/планшет): окну не хватает высоты,
+   поэтому окно диагностических проб занимает почти весь экран, а его шапка компактнее —
+   так под шапкой остаётся больше места для прокручиваемых карточек. */
+@media (orientation: landscape) and (max-height: 520px) and (max-width: 1020px) {
+  .overlay:has(.diag-panel) {
+    padding-block: 8px;
+  }
+
+  .diag {
+    gap: 8px;
+    padding-top: 12px;
+  }
+
+  .diag-head {
+    gap: 4px 10px;
+  }
+
+  .diag-kicker {
+    font-size: .84rem;
+  }
+
+  .diag-title {
+    font-size: 1.22rem;
+  }
+
+  .diag-counter {
+    padding: 4px 10px;
+    font-size: .72rem;
+  }
+
+  .diag-counter strong {
+    font-size: 1rem;
+  }
+
+  .diag-scroll {
+    gap: 8px;
+    padding-bottom: 12px;
   }
 }

@@ -3,6 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { createContentStore } from '../content.js'
 import { startApp, tmpDir, formBody, postJson, raw } from './helpers.js'
 
@@ -259,7 +260,9 @@ test('остановка сервера дожидается записи ист
 
 // ───── оформление панели и сайта: защита от возврата прежних дефектов ─────
 
-const ROOT_DIR = new URL('../../', import.meta.url).pathname
+// fileURLToPath, а не .pathname: в Windows путь из URL начинается с «/C:/…»,
+// и path.join превращал его в «C:\C:\…» — файлы не находились.
+const ROOT_DIR = fileURLToPath(new URL('../../', import.meta.url))
 const readSrc = (rel) => fs.readFileSync(path.join(ROOT_DIR, rel), 'utf8')
 
 test('панель: панель инструментов редактора не прокручивается (иначе обрезаются выпадающие списки шрифта и цвета)', () => {
@@ -283,7 +286,8 @@ test('панель: у строки и поля переименования р�
 })
 
 test('панель: поля набраны шрифтами сайта (значения из styles.css), а в общих правилах нет «выдуманных»', () => {
-  const css = readSrc('admin/src/admin.css')
+  // форматирование CSS (переносы строк) не должно ломать проверку значений
+  const css = readSrc('admin/src/admin.css').replace(/\s+/g, ' ')
   for (const [cls, re] of [
     ['fx-intro', /font-family: var\(--font-accent\); font-size: 16px; font-weight: 400/],
     ['fx-promo', /font-family: var\(--font-accent\); font-size: 20\.8px; font-weight: 700/],
@@ -309,7 +313,7 @@ test('панель: у картинок нет кнопки «Выбрать ф�
   const jsx = readSrc('admin/src/components/ImageDrop.jsx')
   assert.doesNotMatch(jsx, />\s*Выбрать файл…?\s*</, 'отдельной кнопки выбора файла нет — файл выбирают кликом по картинке')
   assert.match(jsx, /onClick=\{pick\}/, 'клик по картинке открывает выбор файла')
-  const css = readSrc('admin/src/admin.css')
+  const css = readSrc('admin/src/admin.css').replace(/\s+/g, ' ')
   assert.match(css, /@supports \(grid-template-rows: subgrid\) \{[^@]*\.imgdrop \{[^}]*grid-template-rows: subgrid/, 'строки карточек встают в общие строки сетки')
   assert.match(css, /@supports not \(grid-template-rows: subgrid\) \{[^}]*\.imgdrop-head \{ min-height/, 'запасной вариант без subgrid')
 })

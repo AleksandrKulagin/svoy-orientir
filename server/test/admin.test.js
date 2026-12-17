@@ -913,8 +913,10 @@ test('оформление панели: шрифт сайта существу�
 })
 
 test('оформление панели: шрифты и кнопки — как на сайте', () => {
-  const admin = fs.readFileSync(path.join(ROOT, 'admin/src/admin.css'), 'utf8')
-  const site = fs.readFileSync(path.join(ROOT, 'src/styles.css'), 'utf8')
+  // пробелы и переносы в CSS не важны: сравниваем правила, не завися от форматирования файла
+  const flat = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8').replace(/\s+/g, ' ')
+  const admin = flat('admin/src/admin.css')
+  const site = flat('src/styles.css')
   const token = (css, name) => new RegExp(`--${name}:\\s*([^;]+);`).exec(css)?.[1].trim()
   // один и тот же набор шрифтов под теми же именами: правка на сайте должна доезжать и до панели
   assert.equal(token(admin, 'font-main'), token(site, 'font-main'), 'основной шрифт панели = сайта')

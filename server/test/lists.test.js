@@ -1,6 +1,7 @@
 // Списки (точки, тире, цифры) и разметка в политике:  npm test
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
 import { listKind } from '../../shared/lists.js'
 import { MICRO_DIAGNOSTICS_LINES, parseDiagnostics } from '../../shared/diagnostics.js'
 import { startApp } from './helpers.js'
@@ -44,6 +45,19 @@ test('диагностические блоки: обычный текст ок�
   const d = parseDiagnostics(['Материалы раздела готовятся — скоро они появятся здесь.'])
   assert.equal(d.tasks.length, 0)
   assert.equal(d.title, 'Материалы раздела готовятся — скоро они появятся здесь.')
+})
+
+test('диагностические блоки: шапка — обычный блок, а прокручивается только содержимое под ней', () => {
+  const jsx = fs.readFileSync(new URL('../../src/components/dialogs/DiagnosticDeck.jsx', import.meta.url), 'utf8')
+  assert.doesNotMatch(jsx, /<header\s+className="diag-head"/, 'глобальный стиль сайта для <header> (position: fixed) уводил шапку наверх окна')
+  assert.match(jsx, /<div className="diag-head">/)
+  assert.match(jsx, /<div className="diag-scroll" ref=\{scrollRef\}>/)
+  const css = fs.readFileSync(new URL('../../src/styles.css', import.meta.url), 'utf8')
+  assert.match(css, /\.opanel\.diag-panel \{[^}]*overflow: hidden/s)
+  assert.match(css, /\.diag-scroll \{[^}]*overflow-x: hidden/s)
+  assert.match(css, /\.diag-scroll \{[^}]*overflow-y: auto/s)
+  assert.match(css, /\.diag-head \{[^}]*padding: 0 74px 0 28px/s)
+  assert.match(jsx, /scrollRef\.current\.scrollTop = 0/, 'новая проба открывается с начала')
 })
 
 async function login(s) {

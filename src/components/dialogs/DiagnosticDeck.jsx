@@ -39,11 +39,18 @@ export default function DiagnosticDeck({ text }) {
   const timer = useRef(0)
   const reduced = useRef(false)
   const lastSignature = useRef(signature)
+  const scrollRef = useRef(null)
 
   useEffect(() => {
     reduced.current = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || false
     return () => clearTimeout(timer.current)
   }, [])
+
+  // новая проба всегда открывается с начала: заголовок и первая карточка на месте.
+  // Прокручивается только внутренняя область под заголовком — шапка и счётчик остаются видны.
+  useEffect(() => {
+    if (scrollRef.current) scrollRef.current.scrollTop = 0
+  }, [dealKey])
 
   // В панели могли поменять текст, пока окно открыто (после перезагрузки данные придут другие):
   // новая колода начинается с первой пробы.
@@ -87,7 +94,7 @@ export default function DiagnosticDeck({ text }) {
     <div className={`diag${shuffling ? ' is-shuffling' : ''}`} aria-busy={shuffling || undefined}>
       <p className="sr" role="status" aria-live="polite">{`Проба ${at + 1} из ${order.length}: ${task.title}`}</p>
 
-      <header className="diag-head">
+      <div className="diag-head">
         <div className="diag-heading">
           {data.kicker && <p className="diag-kicker">{data.kicker}</p>}
           {data.title && <h4 className="diag-title">{data.title}</h4>}
@@ -97,65 +104,67 @@ export default function DiagnosticDeck({ text }) {
           <strong>{at + 1}</strong>
           <span>из {order.length}</span>
         </div>
-      </header>
+      </div>
 
-      {(data.prep || data.notes.length > 0) && (
-        <div className="diag-intro">
-          {data.prep && (
-            <p className="diag-prep">
-              <span className="diag-prep-label">Подготовьте</span>
-              <span className="diag-prep-text">{data.prep}</span>
-            </p>
-          )}
-          {data.notes.map((note, i) => <p className="diag-ref" key={i}>{note}</p>)}
-        </div>
-      )}
-
-      <div className="diag-stage">
-        <div className="diag-top">
-          <div className="diag-stack" aria-hidden="true"><span /><span /><span /></div>
-          <div className="diag-task" key={`task-${dealKey}`}>
-            <span className="diag-task-num">{task.n}</span>
-            <h5 className="diag-task-title">{task.title}</h5>
+      <div className="diag-scroll" ref={scrollRef}>
+        {(data.prep || data.notes.length > 0) && (
+          <div className="diag-intro">
+            {data.prep && (
+              <p className="diag-prep">
+                <span className="diag-prep-label">Подготовьте</span>
+                <span className="diag-prep-text">{data.prep}</span>
+              </p>
+            )}
+            {data.notes.map((note, i) => <p className="diag-ref" key={i}>{note}</p>)}
           </div>
+        )}
+
+        <div className="diag-stage">
+          <div className="diag-top">
+            <div className="diag-stack" aria-hidden="true"><span /><span /><span /></div>
+            <div className="diag-task" key={`task-${dealKey}`}>
+              <span className="diag-task-num">{task.n}</span>
+              <h5 className="diag-task-title">{task.title}</h5>
+            </div>
+          </div>
+
+          <div className="diag-cards" key={`cards-${dealKey}`}>
+            <article className="diag-card diag-card--pos">
+              <p className="diag-card-label">Исходное положение</p>
+              <p className="diag-card-text">{task.position}</p>
+            </article>
+            <article className="diag-card diag-card--act">
+              <p className="diag-card-label">Действие</p>
+              <p className="diag-card-text">{task.action}</p>
+            </article>
+          </div>
+
+          {task.note && (
+            <div className="diag-observe" key={`observe-${dealKey}`}>
+              <span className="diag-observe-label">Отметьте</span>
+              <p>{task.note}</p>
+            </div>
+          )}
         </div>
 
-        <div className="diag-cards" key={`cards-${dealKey}`}>
-          <article className="diag-card diag-card--pos">
-            <p className="diag-card-label">Исходное положение</p>
-            <p className="diag-card-text">{task.position}</p>
-          </article>
-          <article className="diag-card diag-card--act">
-            <p className="diag-card-label">Действие</p>
-            <p className="diag-card-text">{task.action}</p>
-          </article>
+        <div className="diag-controls">
+          <button type="button" className="diag-btn diag-btn--prev" onClick={() => go(-1)} disabled={shuffling || at === 0}>
+            <span aria-hidden="true">←</span> Назад
+          </button>
+          <button type="button" className="diag-btn diag-btn--shuffle" onClick={shuffle} disabled={shuffling || order.length < 2}>
+            {shuffleIcon()} {shuffling ? 'Перетасовываем…' : 'Перетасовать колоду'}
+          </button>
+          <button type="button" className="diag-btn diag-btn--next" onClick={() => go(1)} disabled={shuffling || at >= order.length - 1}>
+            Вперёд <span aria-hidden="true">→</span>
+          </button>
         </div>
 
-        {task.note && (
-          <div className="diag-observe" key={`observe-${dealKey}`}>
-            <span className="diag-observe-label">Отметьте</span>
-            <p>{task.note}</p>
+        {order.length > 1 && (
+          <div className="diag-progress" aria-hidden="true">
+            {order.map((_, i) => <span key={i} className={i === at ? 'is-on' : ''} />)}
           </div>
         )}
       </div>
-
-      <div className="diag-controls">
-        <button type="button" className="diag-btn diag-btn--prev" onClick={() => go(-1)} disabled={shuffling || at === 0}>
-          <span aria-hidden="true">←</span> Назад
-        </button>
-        <button type="button" className="diag-btn diag-btn--shuffle" onClick={shuffle} disabled={shuffling || order.length < 2}>
-          {shuffleIcon()} {shuffling ? 'Перетасовываем…' : 'Перетасовать колоду'}
-        </button>
-        <button type="button" className="diag-btn diag-btn--next" onClick={() => go(1)} disabled={shuffling || at >= order.length - 1}>
-          Вперёд <span aria-hidden="true">→</span>
-        </button>
-      </div>
-
-      {order.length > 1 && (
-        <div className="diag-progress" aria-hidden="true">
-          {order.map((_, i) => <span key={i} className={i === at ? 'is-on' : ''} />)}
-        </div>
-      )}
     </div>
   )
 }
