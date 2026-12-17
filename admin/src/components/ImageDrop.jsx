@@ -20,7 +20,7 @@ const UploadIcon = ({ size = 18 }) => (
 
 const kb = (bytes) => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} МБ` : `${Math.max(1, Math.round(bytes / 1024))} КБ`)
 
-export default function ImageDrop({ title, hint, size, src, custom, onFile, onReset }) {
+export default function ImageDrop({ title, hint, size, src, custom, tag, resetLabel = 'Вернуть исходное', canReset, onFile, onReset }) {
   const inputRef = useRef(null)
   const timer = useRef(null)
   const [over, setOver] = useState(false)   // файл сейчас над этой карточкой
@@ -89,7 +89,7 @@ export default function ImageDrop({ title, hint, size, src, custom, onFile, onRe
     <div className={`imgdrop dz${state ? ` is-${state}` : ''}`} onDragEnter={onDragOver} onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop}>
       <div className="imgdrop-head">
         <strong>{title}</strong>
-        <span className={`imgdrop-tag${custom ? ' is-custom' : ''}`}>{custom ? 'Загружена' : 'Из сборки сайта'}</span>
+        <span className={`imgdrop-tag${custom ? ' is-custom' : ''}`}>{tag ?? (custom ? 'Загружена' : 'Из сборки сайта')}</span>
       </div>
 
       <div
@@ -119,7 +119,7 @@ export default function ImageDrop({ title, hint, size, src, custom, onFile, onRe
       </div>
 
       <div className="imgdrop-actions">
-        {custom ? <button className="btn" type="button" disabled={busy} title="Вернуть картинку сайта; загруженный файл удаляется с сервера" onClick={reset}>Вернуть исходное</button> : null}
+        {(canReset ?? custom) ? <button className="btn" type="button" disabled={busy} title={custom ? 'Вернуть картинку сайта; загруженный файл удаляется с сервера' : resetLabel} onClick={reset}>{resetLabel}</button> : null}
       </div>
       <input ref={inputRef} className="tg-file" type="file" accept={IMAGE_ACCEPT} tabIndex={-1} aria-hidden="true"
         onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) take(f) }} />

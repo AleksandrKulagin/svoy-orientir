@@ -2,7 +2,7 @@
 // Операции: скрыть/показать (глаз), порядок — перетаскиванием за ручку (карточка едет
 // за курсором — dragGhost.js) или шагом с клавиатуры, переименовать (карандаш),
 // перекрасить (свой раздел), удалить с восстановлением. Бургер-меню — история и возврат.
-import { useRef, useState } from 'react'
+import { Fragment, useRef, useState } from 'react'
 import { api } from '../../api.js'
 import { useToast } from '../../toast.jsx'
 import { chevronIcon, eyeIcon, pencilIcon, trashIcon, Grip } from '../icons.jsx'
@@ -11,6 +11,7 @@ import ConfirmDialog from '../ConfirmDialog.jsx'
 import WindowCard from './WindowCard.jsx'
 import GlossaryEditor from './GlossaryEditor.jsx'
 import TariffsBody from './TariffsBody.jsx'
+import VideosBody from './VideosBody.jsx'
 import BlockMenu from './BlockMenu.jsx'
 import { startGhostDrag } from './dragGhost.js'
 import { readCollapsed, writeCollapsed } from './collapsed.js'
@@ -227,21 +228,24 @@ export default function PageGroup({ page, pages, palette, sections, content, del
         </div>
       )}
       {windows.map((s) => (
-        <WindowCard
-          key={s.key}
-          section={s}
-          pages={pages}
-          palette={palette}
-          sections={sections}
-          pageWindowKeys={windowKeys}
-          applyWindowOrder={applyWindowOrder}
-          onSaved={onSaved}
-          dragStart={dragStart}
-          dragEnd={dragEnd}
-          dragOver={dragOver}
-          dropWindow={dropWindow}
-          dropMark={dropMark}
-        />
+        <Fragment key={s.key}>
+          <WindowCard
+            section={s}
+            pages={pages}
+            palette={palette}
+            sections={sections}
+            pageWindowKeys={windowKeys}
+            applyWindowOrder={applyWindowOrder}
+            onSaved={onSaved}
+            dragStart={dragStart}
+            dragEnd={dragEnd}
+            dragOver={dragOver}
+            dropWindow={dropWindow}
+            dropMark={dropMark}
+          />
+          {/* «Видео» — особое окно: под карточкой окна список роликов с загрузкой и описаниями */}
+          {s.key === 'video' && !deleted && <VideosBody videos={content.videos || []} />}
+        </Fragment>
       ))}
       {!windows.length && !PAGE_NOTES[page.key] && page.key !== 'glossary' && page.key !== 'tariffs' && (
         <p className="hint muted pg-empty">В этом разделе окон-разделов нет — добавьте первым кнопкой «+ Добавить».</p>

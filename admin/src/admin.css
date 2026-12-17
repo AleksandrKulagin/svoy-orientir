@@ -1843,6 +1843,12 @@ dialog::backdrop {
   outline-offset: 2px;
 }
 
+.add-window:disabled {
+  opacity: .55;
+  cursor: default;
+  pointer-events: none;
+}
+
 /* ───── «Добавить раздел» наверху вкладки и «+ Добавить новый тариф»:
        на всю ширину страницы (1200px), как «+ Добавить» в разделах и карточки ───── */
 .add-section-bar,
@@ -2083,6 +2089,113 @@ dialog::backdrop {
 
 .tg-file {
   display: none;
+}
+
+/* ───── Видео в панели: загрузка роликов, обложка и описание ───── */
+.vid-wrap {
+  display: grid;
+  gap: 14px;
+}
+
+.vid-cards {
+  display: grid;
+  gap: 14px;
+}
+
+.vid-add {
+  padding: 16px 18px;
+  display: grid;
+  gap: 10px;
+}
+
+.vid-add h3,
+.vid-card h3 {
+  margin: 0;
+  font-size: 18px;
+  color: var(--brand-dark);
+}
+
+.vid-add .hint,
+.vid-add p {
+  margin: 0;
+}
+
+.vid-card {
+  padding: 18px;
+  display: grid;
+  gap: 12px;
+}
+
+.vid-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 300px);
+  gap: 12px;
+  align-items: start;
+}
+
+.vid-preview-box {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  min-width: 0;
+}
+
+/* рамка как у плеера на сайте: подстраивается под пропорции кадра (--r), но не выше ~340px */
+.vid-player {
+  display: grid;
+  width: min(100%, calc(340px * var(--r, 1.7778)));
+  margin-inline: auto;
+  aspect-ratio: var(--r, 1.7778);
+  border-radius: 14px;
+  overflow: hidden;
+  background: #000;
+}
+
+.vid-file-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.vid-desc {
+  min-height: 92px;
+  resize: vertical;
+}
+
+.vid-progress {
+  display: grid;
+  gap: 6px;
+}
+
+.vid-progress-bar {
+  height: 8px;
+  border-radius: 999px;
+  background: #e9e4d8;
+  overflow: hidden;
+}
+
+.vid-progress-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--brand);
+  transition: width .15s ease;
+}
+
+#tab-content .vid-card.is-dragging {
+  z-index: 30;
+  pointer-events: none;
+  opacity: .85;
+  border-color: var(--brand);
+  box-shadow: 0 18px 44px #1c2a2733;
+}
+
+#tab-content .vid-card.drop-before {
+  box-shadow: 0 3px 0 var(--brand);
+}
+
+#tab-content .vid-card.drop-after {
+  box-shadow: 0 -3px 0 var(--brand);
 }
 
 /* ───── Приветственный блок: карточка как у остальных блоков-разделов ─────
@@ -2511,7 +2624,8 @@ html.is-filedrag .imgdrop:not(.is-busy):not(.is-done) .imgdrop-zone {
 
   .as-grid,
   .tg-grid,
-  .in-grid {
+  .in-grid,
+  .vid-grid {
     grid-template-columns: 1fr;
   }
 

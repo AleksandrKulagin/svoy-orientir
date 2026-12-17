@@ -1,0 +1,401 @@
+/* Видеоплеер: одинаковые стили на сайте и в панели администратора. */
+/* Свой видеоплеер — общий для сайта и панели администратора */
+.vp {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  container-type: inline-size;
+  background: #000;
+  color: #fff;
+  outline: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.vp:focus-visible {
+  box-shadow: inset 0 0 0 3px #E1F0EB;
+}
+
+.vp.idle.playing {
+  cursor: none;
+}
+
+.vp-video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+  cursor: pointer;
+}
+
+.vp-big {
+  position: absolute;
+  inset: 0 0 44px 0;
+  z-index: 2;
+  margin: auto;
+  width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: #E1F0EB;
+  color: #2d4b46;
+  cursor: pointer;
+  overflow: hidden;
+  isolation: isolate;
+  box-shadow: 0 14px 30px -10px rgba(0, 0, 0, .7);
+  transition: transform .3s cubic-bezier(.2, .7, .2, 1), opacity .25s, color .3s;
+}
+
+.vp-big svg {
+  width: 24px;
+  height: 24px;
+  transition: transform .7s cubic-bezier(.2, .7, .2, 1);
+}
+
+/* мятная таблетка: при наведении/фокусе заливается тёмно-зелёным, значок делает оборот */
+.vp-big::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: #2d4b46;
+  transform: scale(0);
+  transition: transform .4s cubic-bezier(.2, .7, .2, 1);
+}
+
+.vp-big:focus-visible {
+  color: #E1F0EB;
+  outline: 2px solid #E1F0EB;
+  outline-offset: 3px;
+}
+
+.vp-big:focus-visible::before {
+  transform: scale(1);
+}
+
+/* «Повторить» — та же таблетка, но с подписью */
+.vp-big.replay {
+  width: max-content;
+  height: 54px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 24px 0 18px;
+  font: 700 1.02rem var(--font-main);
+  animation: vp-pop .4s cubic-bezier(.2, .7, .2, 1);
+}
+
+@keyframes vp-pop {
+  from {
+    opacity: 0;
+    transform: scale(.85);
+  }
+}
+
+.vp.playing .vp-big {
+  opacity: 0;
+  transform: scale(.8);
+  pointer-events: none;
+}
+
+.vp-spin {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 44px;
+  height: 44px;
+  border: 4px solid rgba(255, 255, 255, .3);
+  border-top-color: #E1F0EB;
+  border-radius: 50%;
+  animation: vp-rot .8s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes vp-rot {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.vp-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  gap: 2px;
+  padding: 30px 12px 8px;
+  pointer-events: none;
+  background: linear-gradient(transparent, rgba(0, 0, 0, .78));
+  transition: opacity .25s, transform .25s;
+}
+
+.vp.idle.playing .vp-bar {
+  opacity: 0;
+  transform: translateY(8px);
+  pointer-events: none;
+}
+
+.vp-seek {
+  position: relative;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  touch-action: none;
+  outline: none;
+}
+
+.vp-track {
+  position: relative;
+  width: 100%;
+  height: 5px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, .28);
+  transition: height .15s;
+}
+
+.vp-buf,
+.vp-played {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: inherit;
+}
+
+.vp-buf {
+  background: rgba(255, 255, 255, .35);
+}
+
+.vp-played {
+  background: #E1F0EB;
+}
+
+.vp-thumb {
+  position: absolute;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border-radius: 50%;
+  background: #E1F0EB;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .5);
+  transform: scale(0);
+  transition: transform .15s;
+}
+
+/* подсказка со временем над курсором при наведении на шкалу */
+.vp-hint {
+  position: absolute;
+  top: -8px;
+  transform: translate(-50%, -100%);
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, .85);
+  color: #fff;
+  font: 600 .72rem var(--font-main);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.vp-seek:focus-visible .vp-thumb,
+.vp-seek.drag .vp-thumb {
+  transform: scale(1);
+}
+
+.vp-seek:focus-visible .vp-track,
+.vp-seek.drag .vp-track {
+  height: 7px;
+}
+
+.vp-seek,
+.vp-row>*,
+.vp-volbox>* {
+  pointer-events: auto;
+}
+
+.vp-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.vp-btn {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #fff;
+  cursor: pointer;
+  transition: background-color .2s, color .2s;
+}
+
+.vp-btn:focus-visible {
+  outline: 2px solid #E1F0EB;
+  outline-offset: -2px;
+}
+
+.vp-btn:active {
+  background: rgba(255, 255, 255, .25);
+}
+
+.vp-time {
+  margin-left: 4px;
+  font: 600 .78rem var(--font-main);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  opacity: .92;
+}
+
+.vp-gap {
+  flex: 1;
+}
+
+.vp-volbox {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.vp-vol {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 72px;
+  height: 20px;
+  margin: 0 6px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.vp-vol::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 4px;
+  background: linear-gradient(to right, #E1F0EB var(--v), rgba(255, 255, 255, .3) var(--v));
+}
+
+.vp-vol::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -4px;
+  border: 0;
+  border-radius: 50%;
+  background: #E1F0EB;
+}
+
+.vp-vol::-moz-range-track {
+  height: 4px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, .3);
+}
+
+.vp-vol::-moz-range-progress {
+  height: 4px;
+  border-radius: 4px;
+  background: #E1F0EB;
+}
+
+.vp-vol::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 0;
+  border-radius: 50%;
+  background: #E1F0EB;
+}
+
+.vp-vol:focus-visible {
+  outline: 2px solid #E1F0EB;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .vp-btn:hover {
+    background: rgba(255, 255, 255, .18);
+  }
+
+  .vp-big:hover {
+    color: #E1F0EB;
+    transform: scale(1.08);
+  }
+
+  .vp-big:hover::before {
+    transform: scale(1);
+  }
+
+  .vp-big.replay:hover svg {
+    transform: rotate(360deg);
+  }
+
+  .vp-seek:hover .vp-thumb {
+    transform: scale(1);
+  }
+
+  .vp-seek:hover .vp-track {
+    height: 7px;
+  }
+}
+
+@media (hover: none) {
+  .vp-vol {
+    display: none;
+  }
+}
+
+@container (max-width: 380px) {
+  .vp-vol {
+    display: none;
+  }
+
+  .vp-big:not(.replay) {
+    width: 48px;
+    height: 48px;
+  }
+
+  .vp-big.replay {
+    height: 48px;
+    font-size: .95rem;
+    padding: 0 20px 0 15px;
+  }
+}
+
+.vp:fullscreen .vp-bar {
+  padding: 40px 24px 16px;
+}
+
+.vp:fullscreen .vp-time {
+  font-size: .95rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .vp-big,
+  .vp-big::before,
+  .vp-big svg,
+  .vp-bar,
+  .vp-btn,
+  .vp-track,
+  .vp-thumb {
+    transition: none;
+  }
+
+  .vp-spin {
+    animation-duration: 2s;
+  }
+}

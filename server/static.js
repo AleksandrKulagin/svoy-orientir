@@ -35,6 +35,41 @@ export function parseRange(header, size) {
   return { start, end }
 }
 
+// Отдача одного файла с поддержкой Range, ETag и 304 — для видео из панели (/api/videos/…).
+// Устроена так же, как раздача файлов сайта, но без gzip и без «красивых адресов».
+export function serveRangeFile(req, res, { file, size, mtimeMs, mtime, type }, { cacheControl = 'no-cache' } = {}) {
+  const etag = `W/"${size.toString(16)}-${Math.floor(mtimeMs).toString(16)}"`
+  const lastModified = mtime.toUTCString()
+  const headers = { 'Content-Type': type, 'Cache-Control': cacheControl, 'Last-Modified': lastModified, 'Accept-Ranges': 'bytes' }
+
+  const inm = req.headers['if-none-match']
+  const notModified = inm
+    ? inm.split(',').some((t) => { const v = t.trim().replace(/-gz"$/, '"'); return v === etag || v === '*' })
+    : req.headers['if-modified-since'] && Date.parse(req.headers['if-modified-since']) >= Math.floor(mtimeMs / 1000) * 1000
+  if (notModified) {
+    res.writeHead(304, { ...headers, ETag: etag })
+    return res.end()
+  }
+
+  const head = req.method === 'HEAD'
+  let range = null
+  if (req.headers.range) {
+    const ifRange = req.headers['if-range']
+    if (!ifRange || ifRange === etag || ifRange === lastModified) range = parseRange(req.headers.range, size)
+  }
+  if (range === 'unsatisfiable') {
+    res.writeHead(416, { 'Content-Range': `bytes */${size}`, 'Content-Type': 'text/plain; charset=utf-8' })
+    return res.end()
+  }
+  if (range) {
+    res.writeHead(206, { ...headers, ETag: etag, 'Content-Range': `bytes ${range.start}-${range.end}/${size}`, 'Content-Length': range.end - range.start + 1 })
+    return head ? res.end() : pipeFile(res, file, range)
+  }
+
+  res.writeHead(200, { ...headers, ETag: etag, 'Content-Length': size })
+  return head ? res.end() : pipeFile(res, file, null)
+}
+
 export function createStatic(distDir, { cacheControl: forcedCache } = {}) {
   const root = path.resolve(distDir)
   const gzCache = new Map() // `${путь}:${mtime}:${размер}` -> Buffer (небольшой кэш, чтобы не сжимать на каждый запрос)

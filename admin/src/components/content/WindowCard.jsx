@@ -16,6 +16,7 @@ export default function WindowCard({ section, presetPage, pages, palette, sectio
   const toast = useToast()
   const isAdd = !section
   const isMicro = section?.key === 'micro'
+  const isVideo = section?.key === 'video' // у окна «Видео» текст не используется — ролики правятся в блоке ниже
   const [title, setTitle] = useState(section?.title || '')
   const [color, setColor] = useState(palette.some((p) => p.key === section?.color) ? section.color : palette[0].key)
   // раздел, в котором живёт окно. Окно из удалённого раздела не переставляем: сначала раздел нужно восстановить
@@ -35,18 +36,19 @@ export default function WindowCard({ section, presetPage, pages, palette, sectio
   const baseline = useRef(null) // текст при загрузке карточки (после преобразования разметки)
   const [tick, setTick] = useState(0)
   const [dirty, setDirty] = useState(false)
-  useEffect(() => { if (!isAdd && baseline.current === null && textRef.current) baseline.current = textRef.current.getValue() }, [isAdd])
+  useEffect(() => { if (!isAdd && !isVideo && baseline.current === null && textRef.current) baseline.current = textRef.current.getValue() }, [isAdd, isVideo])
   useEffect(() => {
     if (isAdd) return
-    setDirty(title !== initial.title || color !== initial.color || page !== initial.page || textRef.current.getValue() !== baseline.current)
+    const textDirty = !isVideo && textRef.current?.getValue() !== baseline.current
+    setDirty(title !== initial.title || color !== initial.color || page !== initial.page || textDirty)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tick, title, color, page, isAdd])
+  }, [tick, title, color, page, isAdd, isVideo])
 
   const reset = () => {
     setTitle(initial.title)
     setColor(initial.color)
     if (initialPage) setPage(initial.page)
-    textRef.current?.load(initial.text)
+    if (!isVideo) textRef.current?.load(initial.text)
     setError('')
     setTick((t) => t + 1)
     toast('Правки отменены — форма вернулась к сохранённому состоянию')
@@ -57,7 +59,8 @@ export default function WindowCard({ section, presetPage, pages, palette, sectio
     setBusy(true)
     setError('')
     try {
-      const body = { title, color, text: textRef.current.getValue() }
+      const body = { title, color }
+      if (!isVideo) body.text = textRef.current.getValue()
       if (page) body.page = page
       if (isAdd) {
         const res = await api('/api/admin/content', { method: 'POST', body })
@@ -153,11 +156,14 @@ export default function WindowCard({ section, presetPage, pages, palette, sectio
             </label>
           : <p className="hint muted">Раздел удалён с сайта — окно вернётся на место после его восстановления</p>}
       </div>
-      <div className="field">
-        <span className="field-label">{isMicro ? 'Диагностические блоки — задания и карточки' : 'Текст — каждая строка станет абзацем на сайте'}</span>
-        <RichEditor ref={textRef} lists fx="window" value={initial.text} rows={5} placeholder={isMicro ? 'Название пробы — «1. …», затем строки «Исходное положение: …», «Действие: …», «Отметьте: …».' : 'Каждая строка — отдельный абзац на сайте. Пустая строка пропускается.'} ariaLabel="Текст окна" onInput={isAdd ? undefined : () => setTick((t) => t + 1)} />
-      </div>
-      {section?.key === 'video' && <p className="hint muted">Это окно показывает список видеофайлов из папки videos, поэтому текст не используется — применяются только название и цвет окна.</p>}
+      {isVideo ? (
+        <p className="hint muted">Окно показывает ролики из блока «Видео» под этой карточкой — текст здесь не используется. В карточке окна меняются только название и цвет.</p>
+      ) : (
+        <div className="field">
+          <span className="field-label">{isMicro ? 'Диагностические блоки — задания и карточки' : 'Текст — каждая строка станет абзацем на сайте'}</span>
+          <RichEditor ref={textRef} lists fx="window" value={initial.text} rows={5} placeholder={isMicro ? 'Название пробы — «1. …», затем строки «Исходное положение: …», «Действие: …», «Отметьте: …».' : 'Каждая строка — отдельный абзац на сайте. Пустая строка пропускается.'} ariaLabel="Текст окна" onInput={isAdd ? undefined : () => setTick((t) => t + 1)} />
+        </div>
+      )}
       {isMicro && <p className="hint muted">Строки складываются в колоду карточек: «Подготовьте: …» — инструменты, «1. Название» — новая проба, «Исходное положение: …» — красная карточка, «Действие: …» — зелёная, «Отметьте: …» — что наблюдать. Строки до первой пробы — заголовок. Без строк с пробами текст показывается как обычные абзацы.</p>}
       {error && <p className="error" role="alert">{error}</p>}
       <div className="detail-actions">

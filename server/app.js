@@ -8,6 +8,7 @@
 //   GET  /privacy.html → /privacy          старый адрес политики ПДн теперь редиректит на страницу сайта
 //                                         (/privacy рисует сам сайт из данных панели — без HTML-файла)
 //   GET  /api/media/:файл                 картинки, загруженные в панели (например, фото в «Тарифах»)
+//   GET  /api/videos/:файл                видео, загруженные в панели (с перемоткой, Range)
 //   /admin                                админ-панель в браузере (вход по логину и паролю из .env)
 //   POST /api/admin/login | logout        вход и выход (cookie-сессия); GET /api/admin/session — кто я
 //   GET  /api/admin/applications[.csv]    список заявок (JSON / Excel) с поиском и фильтрами; GET …/stats — сводка
@@ -16,6 +17,10 @@
 //   GET|POST /api/admin/pages             разделы страницы: список вместе с окнами; POST — «Добавить раздел»
 //   PUT /api/admin/pages                  порядок разделов страницы (перетаскивание в панели)
 //   PUT | DELETE /api/admin/pages/:key    переименование, скрытие и цвет / удаление раздела; POST …/:key/restore — восстановить
+//   GET|POST /api/admin/videos            список видео / загрузка нового видеофайла (тело — сам файл)
+//   PUT | DELETE /api/admin/videos/:id    название и описание / удаление видео
+//   PUT …/videos/:id/file                 замена видеофайла; PUT | DELETE …/poster — обложка
+//   PUT /api/admin/videos-order           порядок видео в окне «Видео»
 //   PUT /api/admin/terms/:буква          термины глоссария по букве
 //   PUT | DELETE /api/admin/tariffs/:ключ  правка карточки тарифа (в т.ч. hidden) / удаление
 //   POST /api/admin/tariffs                добавление нового тарифа
@@ -31,11 +36,12 @@ import path from 'node:path'
 import { createStore } from './store.js'
 import { createLimiter } from './ratelimit.js'
 import { createNotifier } from './notify.js'
-import { createStatic } from './static.js'
+import { createStatic, serveRangeFile } from './static.js'
 import { createSessions } from './sessions.js'
 import { STATUSES, isStatus } from './statuses.js'
 import { validateEnrollment, cleanNote, LIMITS } from './validate.js'
-import { createContentStore } from './content.js'
+import { createContentStore, VIDEO_MAX_BYTES } from './content.js'
+import { ROOT } from './config.js'
 
 class HttpError extends Error {
   constructor(status, code, message) { super(message || code); this.status = status; this.code = code }
@@ -87,7 +93,12 @@ export function createApp(config, { fetchImpl } = {}) {
 
   const log = (level, msg) => { if (!config.silent) console[level === 'error' ? 'error' : level === 'warn' ? 'warn' : 'log'](`${new Date().toISOString()} [${level}] ${msg}`) }
   const store = createStore(config.dataDir)
-  const content = createContentStore(config.dataDir, { log })
+  // старые видео из сборки: в dist/videos (после сборки) или в public/videos, если сайт ещё не собран
+  const distVideos = path.join(config.distDir, 'videos')
+  const staticVideosDir = fs.existsSync(distVideos)
+    ? distVideos
+    : (config.distDir === path.join(ROOT, 'dist') ? path.join(ROOT, 'public', 'videos') : null)
+  const content = createContentStore(config.dataDir, { log, staticVideosDir })
   // hex цветов палитры: панель красит чипы тарифов в таблице заявок цветом тарифа
   const HEX_OF_COLOR = Object.fromEntries(content.palette().map((p) => [p.key, p.hex]))
   const notifier = createNotifier(config, { log, fetchImpl })
@@ -139,6 +150,20 @@ export function createApp(config, { fetchImpl } = {}) {
     }
     try { return JSON.parse(Buffer.concat(chunks).toString('utf8')) } catch { throw new HttpError(400, 'invalid_json', 'Некорректный JSON') }
   }
+
+  // Загрузка видео из панели: тело запроса — сам файл (не base64), имя файла — в X-File-Name
+  // в URL-кодировке. У видео свой лимит размера, поэтому readJson здесь не подходит.
+  const videoFileName = (req) => {
+    const raw = req.headers['x-file-name']
+    if (!raw) return ''
+    try { return decodeURIComponent(String(raw)) } catch { return '' }
+  }
+  const videoTooLarge = (res) => send(res, 413, {
+    ok: false, error: 'payload_too_large',
+    fields: { file: `Видео слишком большое (не больше ${Math.round(VIDEO_MAX_BYTES / 1024 / 1024)} МБ)` },
+    message: `Видео слишком большое (не больше ${Math.round(VIDEO_MAX_BYTES / 1024 / 1024)} МБ)`,
+  }, { Connection: 'close' })
+  const declaredVideoTooLarge = (req) => Number(req.headers['content-length']) > VIDEO_MAX_BYTES
 
   async function enroll(req, res) {
     const cors = corsHeaders(req)
@@ -270,7 +295,8 @@ export function createApp(config, { fetchImpl } = {}) {
       ].join('\n'))
     }
     // у панели свои, строгие правила: только свои скрипты и стили, никаких встроенных — чужой код на странице не выполнится
-    res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+    // media-src нужен видеоплееру: ролики отдаются с того же адреса (/api/videos/… и /videos/…)
+    res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src 'self' data:; media-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
     res.setHeader('Referrer-Policy', 'no-referrer')
     res.setHeader('X-Robots-Tag', 'noindex, nofollow')
     // панель собирается Vite вместе с сайтом: если сборки ещё нет — подскажем, что сделать
@@ -367,6 +393,7 @@ export function createApp(config, { fetchImpl } = {}) {
           ok: true, palette: content.palette(), sections: content.list(), pages: content.pageList(), deletedPages: content.deletedList(),
           letters: content.letters(), terms: content.publicTerms(), tariffs: content.listTariffs(),
           tariffIntro: content.publicTariffIntro(), intro: content.publicIntro(), privacy: content.privacyDoc(),
+          videos: content.listVideos(),
         })
       }
       if (req.method === 'POST') {
@@ -450,6 +477,82 @@ export function createApp(config, { fetchImpl } = {}) {
       if (!r.ok) return send(res, 400, { ok: false, error: 'validation', fields: r.errors })
       log('log', `изменён текст раздела «Тарифы»${r.tariffIntro.photo ? ' (своё фото)' : ''}`)
       return send(res, 200, { ok: true, tariffIntro: r.tariffIntro })
+    }
+
+    // ───────── видео: список, загрузка, замена, обложка, описание и удаление ─────────
+    if (pathname === '/api/admin/videos') {
+      if (req.method === 'GET') {
+        if (!authorize(req, res)) return
+        return send(res, 200, { ok: true, videos: content.listVideos() })
+      }
+      if (req.method !== 'POST') throw new HttpError(405, 'method_not_allowed')
+      if (!authorize(req, res, { write: true })) return
+      if (declaredVideoTooLarge(req)) return videoTooLarge(res)
+      const r = await content.addVideo(req, { filename: videoFileName(req), mime: req.headers['content-type'] })
+      if (!r.ok) return send(res, 400, { ok: false, error: 'validation', fields: r.errors })
+      log('log', `загружено видео «${r.video.title}» (${r.video.id}, ${Math.round(r.size / 1024)} КБ)`)
+      return send(res, 201, { ok: true, video: r.video })
+    }
+
+    if (pathname === '/api/admin/videos-order') {
+      if (req.method !== 'PUT') throw new HttpError(405, 'method_not_allowed')
+      if (!authorize(req, res, { write: true })) return
+      const r = await content.reorderVideos(await readJson(req))
+      if (!r.ok) return send(res, 400, { ok: false, error: 'validation', fields: r.errors })
+      log('log', 'изменён порядок видео')
+      return send(res, 200, { ok: true, videos: r.videos })
+    }
+
+    const videoPoster = /^\/api\/admin\/videos\/([a-z0-9][a-z0-9-]{0,30})\/poster$/.exec(pathname)
+    if (videoPoster) {
+      if (!authorize(req, res, { write: true })) return
+      if (req.method === 'PUT') {
+        const body = await readJson(req)
+        const r = await content.setVideoPoster(videoPoster[1], body?.dataUrl)
+        if (r.notFound) throw new HttpError(404, 'not_found', 'Видео не найдено')
+        if (!r.ok) return send(res, 400, { ok: false, error: 'validation', fields: r.errors })
+        log('log', `загружена обложка видео (${videoPoster[1]})`)
+        return send(res, 200, { ok: true, video: r.video, url: r.url })
+      }
+      if (req.method === 'DELETE') {
+        const r = await content.removeVideoPoster(videoPoster[1])
+        if (r.notFound) throw new HttpError(404, 'not_found', 'Видео не найдено')
+        log('log', `убрана обложка видео (${videoPoster[1]})`)
+        return send(res, 200, { ok: true, video: r.video })
+      }
+      throw new HttpError(405, 'method_not_allowed')
+    }
+
+    const videoFileOne = /^\/api\/admin\/videos\/([a-z0-9][a-z0-9-]{0,30})\/file$/.exec(pathname)
+    if (videoFileOne) {
+      if (req.method !== 'PUT') throw new HttpError(405, 'method_not_allowed')
+      if (!authorize(req, res, { write: true })) return
+      if (declaredVideoTooLarge(req)) return videoTooLarge(res)
+      const r = await content.replaceVideo(videoFileOne[1], req, { filename: videoFileName(req), mime: req.headers['content-type'] })
+      if (r.notFound) throw new HttpError(404, 'not_found', 'Видео не найдено')
+      if (!r.ok) return send(res, 400, { ok: false, error: 'validation', fields: r.errors })
+      log('log', `заменён видеофайл (${r.video.id}, ${Math.round(r.size / 1024)} КБ)`)
+      return send(res, 200, { ok: true, video: r.video })
+    }
+
+    const videoOne = /^\/api\/admin\/videos\/([a-z0-9][a-z0-9-]{0,30})$/.exec(pathname)
+    if (videoOne) {
+      if (req.method === 'PUT') {
+        if (!authorize(req, res, { write: true })) return
+        const r = await content.updateVideo(videoOne[1], await readJson(req))
+        if (r.notFound) throw new HttpError(404, 'not_found', 'Видео не найдено')
+        if (!r.ok) return send(res, 400, { ok: false, error: 'validation', fields: r.errors })
+        log('log', `изменено видео «${r.video.title}» (${videoOne[1]})`)
+        return send(res, 200, { ok: true, video: r.video })
+      }
+      if (req.method === 'DELETE') {
+        if (!authorize(req, res, { write: true })) return
+        const r = await content.removeVideo(videoOne[1])
+        if (r.notFound) throw new HttpError(404, 'not_found', 'Видео не найдено')
+        log('log', `удалено видео (${videoOne[1]})`)
+        return send(res, 200, { ok: true })
+      }
+      throw new HttpError(405, 'method_not_allowed')
     }
 
     if (pathname === '/api/admin/media') {
@@ -594,6 +697,7 @@ export function createApp(config, { fetchImpl } = {}) {
         terms: content.publicTerms(), tariffs: content.publicTariffs(),
         tariffIntro: content.publicTariffIntro(), intro: content.publicIntro(),
         privacy: content.privacyDoc(), // политика ПДн: страница /privacy рисуется из этих данных
+        videos: content.publicVideos(), // список видео для окна «Видео» (загруженные из панели и из сборки)
         updatedAt: content.updatedAt(), // меняется при каждой правке в панели; сайт замечает это (GET /api/content-version) и показывает окно «Сайт был обновлен»
       }, corsHeaders(req))
     }
@@ -616,6 +720,16 @@ export function createApp(config, { fetchImpl } = {}) {
       const buf = fs.readFileSync(found.file)
       res.writeHead(200, { 'Content-Type': found.type, 'Content-Length': buf.length, 'Cache-Control': 'no-cache', ETag: etag })
       return req.method === 'HEAD' ? res.end() : res.end(buf)
+    }
+    if (pathname === '/api/videos') {
+      throw new HttpError(405, 'method_not_allowed')
+    }
+    const videoOne = /^\/api\/videos\/([a-z0-9][a-z0-9-]{0,30}\.(?:mp4|webm|mov|m4v|ogv))$/.exec(pathname)
+    if (videoOne) {
+      if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'method_not_allowed')
+      const found = content.videoFile(videoOne[1])
+      if (!found) throw new HttpError(404, 'not_found', 'Видео нет')
+      return serveRangeFile(req, res, found, { cacheControl: 'no-cache' })
     }
     if (pathname === '/api/enroll') {
       if (req.method === 'OPTIONS') { // предварительный запрос браузера при отправке с другого адреса (CORS)

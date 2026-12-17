@@ -23,13 +23,16 @@ const ListIcon = () => (
   <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /></svg>
 )
 
-function VideoView() {
+function VideoView({ videos = VIDEOS }) {
   const [i, setI] = useState(0)
   const [dur, setDur] = useState({}) // src → «m:ss», читается из файла
   const [bad, setBad] = useState({}) // src → true, если файл не открылся
   const [ratio, setRatio] = useState({}) // src → ширина/высота кадра (для вертикальных видео)
   useEffect(() => {
-    const probes = VIDEOS.filter((x) => x.src).map((x) => {
+    if (i >= videos.length) setI(0)
+  }, [videos.length, i])
+  useEffect(() => {
+    const probes = videos.filter((x) => x.src).map((x) => {
       const el = document.createElement('video')
       el.preload = 'metadata'
       el.onloadedmetadata = () => {
@@ -41,22 +44,25 @@ function VideoView() {
       return el
     })
     return () => probes.forEach((el) => { el.onloadedmetadata = el.onerror = null; el.removeAttribute('src'); el.load() })
-  }, [])
+  }, [videos])
   const [view, setView] = useState('icons') // icons | table
-  const v = VIDEOS[i]
-  const [desc, setDesc] = useState('') // текст описания из одноимённого .txt
+  const v = videos[i] || videos[0]
+  const [desc, setDesc] = useState('') // текст описания: из панели приходит готовым текстом, из public/videos — адресом .txt
   const [openDesc, setOpenDesc] = useState(false)
   useEffect(() => {
     setDesc('')
     setOpenDesc(false)
-    if (!v?.desc) return
+    const raw = v?.desc || ''
+    if (!raw) return
+    // из панели описание приходит готовым текстом; адресом .txt оно бывает только у запасного списка из public/videos
+    if (!/^(?:\/|https?:\/\/).*\.txt(?:[?#].*)?$/i.test(raw)) { setDesc(raw.trim()); return }
     let alive = true
-    fetch(v.desc)
+    fetch(raw)
       .then((r) => (r.ok ? r.text() : ''))
       .then((t) => { if (alive) setDesc(t.trim()) })
       .catch(() => {})
     return () => { alive = false }
-  }, [v?.desc])
+  }, [v?.id, v?.src, v?.desc])
   if (!v) {
     return (
       <div className="video-view">
@@ -104,7 +110,7 @@ function VideoView() {
           {view === 'table' && (
             <li className="pl-head" aria-hidden="true"><span>№</span><span /><span>Название</span><span><span className="pl-head-long">Продолжительность</span><span className="pl-head-short">Время</span></span></li>
           )}
-          {VIDEOS.map((x, n) => (
+          {videos.map((x, n) => (
             <li key={n}>
               <button type="button" aria-current={n === i} onClick={() => setI(n)}>
                 {view === 'table' && <span className="pl-num">{n + 1}</span>}
@@ -123,12 +129,12 @@ function VideoView() {
 // sections — окна разделов, terms — термины глоссария: правки из админ-панели приходят
 // с сервера (App.jsx подгружает) или зашитые defaults. Цвет окна — уже hex.
 // Для «video» текст не используется: окно показывает список видеофайлов.
-export default function Dialog({ data, sections = SECTIONS, terms: glossary = TERMS, onClose }) {
+export default function Dialog({ data, sections = SECTIONS, terms: glossary = TERMS, videos = VIDEOS, onClose }) {
   if (data.id === 'video') {
     const v = sections.video || SECTIONS.video
     return (
       <FolderWindow title={v.title} color={v.color} panelClass="dark" onClose={onClose}>
-        <VideoView />
+        <VideoView videos={videos} />
       </FolderWindow>
     )
   }

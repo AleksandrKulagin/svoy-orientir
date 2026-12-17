@@ -8,7 +8,7 @@
 // устарела, раз в 5 секунд сайт спрашивает только метку updatedAt (GET /api/content-version — несколько байт);
 // метка сменилась — появляется окно «Сайт был обновлен» с кнопкой «Обновить страницу» (UpdateNotice.jsx).
 import { useEffect, useState } from 'react'
-import { SECTIONS, PAGES, TERMS, COLORS } from '../content.js'
+import { SECTIONS, PAGES, TERMS, COLORS, VIDEOS } from '../content.js'
 import { DEFAULT_TARIFF_CARDS, DEFAULT_TARIFF_INTRO, DEFAULT_INTRO_TEXT, DEFAULT_PRIVACY, PAGE_COLORS } from '../data/constants.js'
 
 const POLL_MS = 5_000 // как часто открытая страница проверяет, не менялось ли содержимое в панели
@@ -23,6 +23,7 @@ export function useSiteContent() {
   const [tariffIntro, setTariffIntro] = useState(DEFAULT_TARIFF_INTRO)
   const [introText, setIntroText] = useState(DEFAULT_INTRO_TEXT)
   const [privacy, setPrivacy] = useState(DEFAULT_PRIVACY)
+  const [videos, setVideos] = useState(VIDEOS) // запасной список — видео из public/videos (virtual:videos)
   const [siteUpdated, setSiteUpdated] = useState(false) // панель обновила сайт, пока страница открыта
 
   useEffect(() => {
@@ -110,6 +111,25 @@ export function useSiteContent() {
             }
             setPrivacy(pv)
           }
+          if (Array.isArray(d?.videos)) {
+            // список видео правится в панели (загрузка файлов, обложки, описания, порядок).
+            // Пустой список от сервера тоже принимаем: все ролики удалили — останется заглушка.
+            const next = []
+            for (const v of d.videos) {
+              if (!v || typeof v !== 'object' || typeof v.src !== 'string' || !v.src) continue
+              if (!/^(\/|https?:\/\/)/.test(v.src)) continue
+              next.push({
+                id: typeof v.id === 'string' ? v.id : undefined,
+                title: typeof v.title === 'string' && v.title.trim() ? v.title.trim() : 'Видео',
+                duration: '',
+                src: v.src,
+                poster: typeof v.poster === 'string' ? v.poster : '',
+                desc: typeof v.desc === 'string' ? v.desc : '', // готовый текст описания (не адрес .txt)
+                embed: '',
+              })
+            }
+            setVideos(next)
+          }
           // сервер отвечает — запоминаем метку и начинаем следить за правками (без сервера, на статичной версии, следить не за чем)
           loaded.at = typeof d.updatedAt === 'number' ? d.updatedAt : 0
           timer = setInterval(check, POLL_MS)
@@ -120,5 +140,5 @@ export function useSiteContent() {
     return () => { alive = false; clearInterval(timer) }
   }, [])
 
-  return { sections, sitePages, terms, tariffCards, tariffIntro, introText, privacy, siteUpdated }
+  return { sections, sitePages, terms, tariffCards, tariffIntro, introText, privacy, videos, siteUpdated }
 }

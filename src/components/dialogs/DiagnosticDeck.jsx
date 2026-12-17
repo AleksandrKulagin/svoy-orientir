@@ -40,6 +40,7 @@ export default function DiagnosticDeck({ text }) {
   const reduced = useRef(false)
   const lastSignature = useRef(signature)
   const scrollRef = useRef(null)
+  const rootRef = useRef(null)
 
   useEffect(() => {
     reduced.current = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || false
@@ -47,9 +48,11 @@ export default function DiagnosticDeck({ text }) {
   }, [])
 
   // новая проба всегда открывается с начала: заголовок и первая карточка на месте.
-  // Прокручивается только внутренняя область под заголовком — шапка и счётчик остаются видны.
+  // На десктопе прокручивается внутренняя область под шапкой, на мобильном —
+  // всё окно целиком, поэтому сбрасываем прокрутку у обоих контейнеров.
   useEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = 0
+    if (rootRef.current) rootRef.current.scrollTop = 0
   }, [dealKey])
 
   // В панели могли поменять текст, пока окно открыто (после перезагрузки данные придут другие):
@@ -68,6 +71,44 @@ export default function DiagnosticDeck({ text }) {
 
   const at = Math.min(pos, order.length - 1)
   const task = tasks[order[at] ?? 0] || tasks[0]
+  const stackCount = tasks.length
+  // в колоде по карточке на каждую пробу; при листании вперёд верхняя карточка
+  // уходит влево, а при листании назад возвращается обратно
+  const stackCards = tasks.map((_, i) => {
+    const top = i === stackCount - 1
+    let dx = 0
+    let dy = 4
+    let dr = 0
+    if (!top) {
+      if (i === 0) {
+        dx = -9
+        dy = 0
+        dr = -9
+      } else if (i === 1) {
+        dx = 9
+        dy = 0
+        dr = 9
+      } else {
+        const k = i - 2
+        const side = k % 2 === 0 ? -1 : 1
+        dx = side * 4
+        dy = 1 + (k % 2)
+        dr = side * 4
+      }
+    }
+    // верхняя карточка колоды — текущая проба, под ней следующие по порядку колоды
+    const cardTask = tasks[order[stackCount - 1 - i]]
+    const classes = [top && 'is-top', i >= stackCount - at && 'is-dealt'].filter(Boolean).join(' ')
+    return (
+      <span
+        key={i}
+        className={classes}
+        style={{ '--dx': `${dx}px`, '--dy': `${dy}px`, '--dr': `${dr}deg`, zIndex: i + 1 }}
+      >
+        {cardTask?.n}
+      </span>
+    )
+  })
 
   const go = (delta) => {
     if (shuffling) return
@@ -91,7 +132,7 @@ export default function DiagnosticDeck({ text }) {
   }
 
   return (
-    <div className={`diag${shuffling ? ' is-shuffling' : ''}`} aria-busy={shuffling || undefined}>
+    <div ref={rootRef} className={`diag${shuffling ? ' is-shuffling' : ''}`} aria-busy={shuffling || undefined}>
       <p className="sr" role="status" aria-live="polite">{`Проба ${at + 1} из ${order.length}: ${task.title}`}</p>
 
       <div className="diag-head">
@@ -121,9 +162,8 @@ export default function DiagnosticDeck({ text }) {
 
         <div className="diag-stage">
           <div className="diag-top">
-            <div className="diag-stack" aria-hidden="true"><span /><span /><span /></div>
+            <div className="diag-stack" aria-hidden="true">{stackCards}</div>
             <div className="diag-task" key={`task-${dealKey}`}>
-              <span className="diag-task-num">{task.n}</span>
               <h5 className="diag-task-title">{task.title}</h5>
             </div>
           </div>
@@ -147,6 +187,11 @@ export default function DiagnosticDeck({ text }) {
           )}
         </div>
 
+      </div>
+
+      {/* элементы управления всегда прижаты к низу папки: они вне прокручиваемой
+          области, поэтому видны при любой длине текста и на любой высоте окна */}
+      <div className="diag-foot">
         <div className="diag-controls">
           <button type="button" className="diag-btn diag-btn--prev" onClick={() => go(-1)} disabled={shuffling || at === 0}>
             <span aria-hidden="true">←</span> Назад

@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import App from './App.jsx'
 import ErrorBoundary from './components/ErrorBoundary.jsx'
 import './admin.css'
+import '../../shared/video-player.css'
 
 // Файл, брошенный мимо зоны загрузки картинки, браузер по умолчанию открывает вместо панели — и несохранённые правки
 // пропадают. Поэтому всё, что не попало в зону (.dz), «роняем» без действия: страница остаётся на месте.

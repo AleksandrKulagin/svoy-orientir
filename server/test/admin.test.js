@@ -357,6 +357,7 @@ test('/admin отдаёт панель со строгой политикой б
     assert.match(csp, /script-src 'self'/)
     assert.match(csp, /frame-ancestors 'none'/)
     assert.match(csp, /font-src 'self'/, 'шрифт сайта берётся со своего адреса')
+    assert.match(csp, /media-src 'self'/, 'видеоплееру разрешено воспроизводить ролики со своего адреса')
     assert.ok(!/unsafe-inline|unsafe-eval|https?:/.test(csp), 'никаких встроенных скриптов и чужих адресов')
     assert.ok(r.body.toString().includes('id="login-form"'))
   }

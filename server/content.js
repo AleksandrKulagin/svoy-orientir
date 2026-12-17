@@ -6,6 +6,7 @@
 // в сайт (src/content.js), поэтому без правки из панели ничего не меняется.
 // Статичная версия сайта без сервера (например, GitHub Pages) пользуется зашитыми
 // значениями: fetch /api/content не удаётся — сайт не ломается.
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import fsp from 'node:fs/promises'
 import path from 'node:path'
@@ -155,6 +156,23 @@ export const RESERVED = ['video', 'parents', 'specialists', 'handy', 'glossary',
 export const MEDIA_NAMES = ['tariffs-photo', 'poster', 'poster-wide', 'promo-1', 'promo-2']
 const MEDIA_FILE_RE = /^[a-z0-9-]{1,40}\.(png|jpe?g|webp|gif)$/
 export const MEDIA_MAX_BYTES = 3 * 1024 * 1024
+// обложки видео лежат в data/media под именем video-<id>.<расширение>
+const VIDEO_POSTER_NAME_RE = /^video-[a-z0-9][a-z0-9-]{0,30}$/
+
+// Видео сайта: список хранится в content.json, файлы из панели — в data/videos,
+// обложки — в data/media. Старые видео из public/videos при первом запуске
+// подхватываются в список (их можно редактировать и удалять из панели).
+export const VIDEO_MAX_BYTES = 500 * 1024 * 1024
+export const VIDEO_DESC_MAX = 5000
+const VIDEO_TYPES = { mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime', m4v: 'video/x-m4v', ogv: 'video/ogg' }
+const VIDEO_EXT_RE = /\.(mp4|webm|mov|m4v|ogv)$/i
+const VIDEO_FILE_RE = /^[a-z0-9][a-z0-9-]{0,30}\.(mp4|webm|mov|m4v|ogv)$/
+const VIDEO_ID_RE = /^[a-z0-9][a-z0-9-]{0,30}$/
+const STATIC_POSTER_RE = /\.(jpe?g|png|webp|avif|gif)$/i
+const VIDEO_MIME_EXT = { 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov', 'video/x-m4v': 'm4v', 'video/m4v': 'm4v', 'video/ogg': 'ogv', 'video/ogv': 'ogv' }
+const RU_VIDEO_COLLATOR = new Intl.Collator('ru', { numeric: true, sensitivity: 'base' })
+const nfcKey = (s) => String(s).normalize('NFC').toLowerCase()
+const videoIdForFile = (file) => `v-${crypto.createHash('sha1').update(String(file)).digest('hex').slice(0, 10)}`
 
 const TITLE_MAX = 120
 const PARA_MAX = 2000 // как комментарий в заявке
@@ -175,6 +193,46 @@ function cleanRich(s) {
   return String(s ?? '').replace(TAG_LIKE, (m) => (m === '<b>' || m === '</b>' || m === '<i>' || m === '</i>' || m === '<strong>' || m === '</strong>' || m === '<em>' || m === '</em>' || m === '<span>' || m === '</span>' || RICH_SPAN.test(m) ? m : ''))
 }
 const cleanRichAll = (arr) => (Array.isArray(arr) ? arr.map(cleanRich) : arr)
+
+// Описание видео: обычный текст, переносы строк сохраняются (на сайте пробелы и так схлопываются CSS)
+const cleanVideoDesc = (s) => String(s ?? '').normalize('NFC').replace(/\r\n?/g, '\n').replace(control, '').replace(/[ \t]+\n/g, '\n').trim()
+
+// Расширение загружаемого видео: сначала по имени файла, затем по MIME-типу
+const videoExtFrom = (filename, mime) => {
+  const byName = /\.(mp4|webm|mov|m4v|ogv)$/i.exec(String(filename || ''))
+  if (byName) return byName[1].toLowerCase()
+  const type = String(mime || '').toLowerCase().split(';')[0].trim()
+  return VIDEO_MIME_EXT[type] || null
+}
+
+// Видео из папки сборки (public/videos или dist/videos): файл видео + одноимённые
+// обложка и .txt с описанием. Используется как исходный список, пока панель его не меняла.
+export function scanStaticVideos(folder) {
+  if (!folder) return []
+  let files
+  try { files = fs.readdirSync(folder) } catch { return [] }
+  const posters = new Map(files.filter((f) => STATIC_POSTER_RE.test(f)).map((f) => [nfcKey(f.replace(STATIC_POSTER_RE, '')), f]))
+  const texts = new Map(files.filter((f) => /\.txt$/i.test(f)).map((f) => [nfcKey(f.replace(/\.txt$/i, '')), f]))
+  return files
+    .filter((f) => !f.startsWith('.') && VIDEO_EXT_RE.test(f))
+    .sort(RU_VIDEO_COLLATOR.compare)
+    .map((file) => {
+      const name = file.replace(VIDEO_EXT_RE, '').normalize('NFC')
+      const poster = posters.get(nfcKey(name)) || null
+      const textFile = texts.get(nfcKey(name)) || null
+      let desc = ''
+      if (textFile) {
+        try { desc = cleanVideoDesc(fs.readFileSync(path.join(folder, textFile), 'utf8')).slice(0, VIDEO_DESC_MAX) } catch { desc = '' }
+      }
+      return {
+        id: videoIdForFile(file),
+        title: oneLine(name).slice(0, TITLE_MAX) || 'Видео',
+        src: `/videos/${encodeURIComponent(file)}`,
+        poster: poster ? `/videos/${encodeURIComponent(poster)}` : null,
+        desc,
+      }
+    })
+}
 
 // Текст разбивается на абзацы: каждая строка — абзац (в панели так и печатается).
 const toParagraphs = (value, { max = PARA_MAX, count = PARA_COUNT_MAX, allowEmpty = false } = {}) => {
@@ -207,10 +265,11 @@ function slugFrom(title) {
   return /^[a-z]/.test(s) ? s : 'razdel'
 }
 
-export function createContentStore(dir, { log = (level, msg) => console[level === 'error' ? 'error' : 'warn'](msg) } = {}) {
+export function createContentStore(dir, { log = (level, msg) => console[level === 'error' ? 'error' : 'warn'](msg), staticVideosDir = null } = {}) {
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
   const file = path.join(dir, 'content.json')
   const mediaDir = path.join(dir, 'media')
+  const videoDir = path.join(dir, 'videos')
 
   // sections: ключ → { title, color, text, page }. Порядок ключей = порядок окон в разделе.
   // pages: порядок и настройки разделов страницы; deletedPages: удалённые — ждут восстановления.
@@ -224,6 +283,7 @@ export function createContentStore(dir, { log = (level, msg) => console[level ==
   let tariffIntro = structuredClone(DEFAULT_TARIFF_INTRO)
   let intro = structuredClone(DEFAULT_INTRO)
   let privacy = structuredClone(DEFAULT_PRIVACY)
+  let videos = scanStaticVideos(staticVideosDir) // старые видео из сборки; панель может загрузить свои
   let updatedAt = 0 // метка последнего сохранения в панели: сайт по ней показывает окно «Сайт был обновлен»
 
   // адрес картинки из файла: принимаем и полный '/api/media/имя.webp' (так его пишет панель), и голое имя;
@@ -231,6 +291,37 @@ export function createContentStore(dir, { log = (level, msg) => console[level ==
   const savedMediaUrl = (value) => {
     const name = String(value || '').replace(/^\/api\/media\//, '')
     return MEDIA_FILE_RE.test(name) && fs.existsSync(path.join(mediaDir, name)) ? `/api/media/${name}` : null
+  }
+
+  // статичная ссылка из папки сборки (/videos/…): только имя файла без слэшей и «..»
+  const staticVideoUrl = (value, extRe) => {
+    if (typeof value !== 'string' || !value.startsWith('/videos/')) return null
+    const raw = value.slice('/videos/'.length)
+    if (!raw || raw.includes('/') || raw.includes('\\') || raw.includes('..')) return null
+    let name
+    try { name = decodeURIComponent(raw) } catch { return null }
+    if (name.startsWith('.') || !extRe.test(name)) return null
+    if (staticVideosDir && !fs.existsSync(path.join(staticVideosDir, name))) return null
+    return `/videos/${encodeURIComponent(name)}`
+  }
+
+  const savedVideoUrl = (value) => {
+    const s = String(value || '')
+    if (s.startsWith('/api/videos/')) {
+      const name = s.slice('/api/videos/'.length)
+      return VIDEO_FILE_RE.test(name) && fs.existsSync(path.join(videoDir, name)) ? `/api/videos/${name}` : null
+    }
+    return staticVideoUrl(s, VIDEO_EXT_RE)
+  }
+
+  const savedVideoPoster = (id, value) => {
+    if (typeof value !== 'string' || !value) return null
+    if (value.startsWith('/api/media/')) {
+      const name = value.slice('/api/media/'.length)
+      const re = new RegExp(`^video-${id}\\.(png|jpe?g|webp|gif)$`)
+      return re.test(name) && fs.existsSync(path.join(mediaDir, name)) ? `/api/media/${name}` : null
+    }
+    return staticVideoUrl(value, STATIC_POSTER_RE)
   }
 
   if (fs.existsSync(file)) {
@@ -369,6 +460,26 @@ export function createContentStore(dir, { log = (level, msg) => console[level ==
           .slice(0, 30)
         if (loaded2.length) privacy = { lead: typeof data.privacy.lead === 'string' ? oneLine(data.privacy.lead).slice(0, 200) : privacy.lead, sections: loaded2 }
       }
+      // ── видео ──
+      if (Array.isArray(data.videos)) {
+        const next = []
+        const seen = new Set()
+        for (const v of data.videos) {
+          if (!v || typeof v !== 'object' || Array.isArray(v)) continue
+          const id = typeof v.id === 'string' && VIDEO_ID_RE.test(v.id) && !seen.has(v.id) ? v.id : null
+          if (!id) continue
+          const src = savedVideoUrl(v.src)
+          if (!src) continue
+          const title = typeof v.title === 'string' && oneLine(v.title) ? oneLine(v.title).slice(0, TITLE_MAX) : 'Видео'
+          seen.add(id)
+          next.push({
+            id, title, src,
+            poster: savedVideoPoster(id, v.poster),
+            desc: cleanVideoDesc(v.desc).slice(0, VIDEO_DESC_MAX),
+          })
+        }
+        videos = next
+      }
       if (typeof data.updatedAt === 'number' && data.updatedAt > 0) updatedAt = data.updatedAt
     } catch (err) {
       // Файл не читается (например, правили вручную и сломали запятую). Работаем со значениями по умолчанию, но первая же
@@ -445,7 +556,7 @@ export function createContentStore(dir, { log = (level, msg) => console[level ==
   let pending = Promise.resolve()
   const save = async () => {
     const tmp = `${file}.tmp`
-    await fsp.writeFile(tmp, JSON.stringify({ sections, pages, deletedPages, terms, tariffs, tariffIntro, intro, privacy, updatedAt }, null, 2) + '\n', { mode: 0o600 })
+    await fsp.writeFile(tmp, JSON.stringify({ sections, pages, deletedPages, terms, tariffs, tariffIntro, intro, privacy, videos, updatedAt }, null, 2) + '\n', { mode: 0o600 })
     await fsp.rename(tmp, file)
   }
   const scheduleSave = () => {
@@ -480,6 +591,9 @@ export function createContentStore(dir, { log = (level, msg) => console[level ==
   const publicTariffIntro = () => ({ ...tariffIntro, text: [...tariffIntro.text] })
   const publicIntro = () => ({ hero: [...intro.hero], promo: [...intro.promo], sand: [...intro.sand], poster: intro.poster, posterWide: intro.posterWide, promo1: intro.promo1, promo2: intro.promo2 })
   const privacyDoc = () => ({ lead: privacy.lead, sections: privacy.sections.map((s) => ({ h: s.h, p: [...s.p] })) })
+
+  const listVideos = () => videos.map((v) => ({ id: v.id, title: v.title, src: v.src, poster: v.poster, desc: v.desc, managed: v.src.startsWith('/api/videos/') }))
+  const publicVideos = () => videos.map((v) => ({ id: v.id, title: v.title, src: v.src, poster: v.poster, desc: v.desc }))
 
   // тариф в заявке: ключом ('full') или названием ('Полный ориентир') — по текущим
   // ценам из панели, а не из заявки: страница в браузере может быть устаревшей
@@ -790,7 +904,9 @@ export function createContentStore(dir, { log = (level, msg) => console[level ==
   // сохраняет картинку под фиксированным именем (например «tariffs-photo»):
   // старый файл этого имени удаляется, адрес остаётся прежним
   async function saveMedia(name, dataUrl) {
-    if (!MEDIA_NAMES.includes(name)) return { ok: false, errors: { name: 'Такую картинку панель не хранит' } }
+    const posterVideoId = VIDEO_POSTER_NAME_RE.test(String(name || '')) ? String(name).slice('video-'.length) : null
+    const known = MEDIA_NAMES.includes(name) || (posterVideoId && videos.some((v) => v.id === posterVideoId))
+    if (!known) return { ok: false, errors: { name: 'Такую картинку панель не хранит' } }
     const m = /^data:image\/(png|jpe?g|webp|gif);base64,(.+)$/.exec(String(dataUrl || ''))
     if (!m) return { ok: false, errors: { dataUrl: 'Нужна картинка PNG, JPEG, WebP или GIF' } }
     const ext = m[1] === 'jpeg' ? 'jpg' : m[1]
@@ -805,7 +921,7 @@ export function createContentStore(dir, { log = (level, msg) => console[level ==
   }
 
   async function removeMedia(name) {
-    if (!MEDIA_NAMES.includes(name)) return { ok: false, errors: { name: 'Такой картинки нет' } }
+    if (!MEDIA_NAMES.includes(name) && !VIDEO_POSTER_NAME_RE.test(String(name || ''))) return { ok: false, errors: { name: 'Такой картинки нет' } }
     fs.mkdirSync(mediaDir, { recursive: true, mode: 0o700 })
     for (const f of await fsp.readdir(mediaDir)) if (f.startsWith(`${name}.`)) await fsp.rm(path.join(mediaDir, f), { force: true })
     return { ok: true }
@@ -819,6 +935,174 @@ export function createContentStore(dir, { log = (level, msg) => console[level ==
     try {
       const s = fs.statSync(wanted)
       if (s.isFile()) return { file: wanted, size: s.size, mtimeMs: s.mtimeMs, type: MEDIA_TYPES[path.extname(name).slice(1)] || 'application/octet-stream', mtime: s.mtime }
+    } catch { return null }
+    return null
+  }
+
+  // ───────── видео: загрузка файлов, обложки, описания и порядок ─────────
+
+  const videoView = (v) => ({ ...v, managed: v.src.startsWith('/api/videos/') })
+  const findVideo = (id) => videos.find((v) => v.id === id)
+  const newVideoId = () => {
+    for (;;) {
+      const id = `v-${crypto.randomBytes(5).toString('hex')}`
+      if (!videos.some((v) => v.id === id)) return id
+    }
+  }
+
+  // поток тела запроса (сам видеофайл, без base64) пишем во временный файл, следя за размером
+  async function receiveVideo(source, ext) {
+    if (!ext) return { ok: false, errors: { file: 'Нужен видеофайл: MP4, WebM, MOV, M4V или OGV' } }
+    fs.mkdirSync(videoDir, { recursive: true, mode: 0o700 })
+    const tmp = path.join(videoDir, `.upload-${crypto.randomBytes(6).toString('hex')}.tmp`)
+    let handle = null
+    let size = 0
+    try {
+      handle = await fsp.open(tmp, 'w', 0o600)
+      for await (const chunk of source) {
+        const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
+        size += buf.length
+        if (size > VIDEO_MAX_BYTES) {
+          await handle.close(); handle = null
+          await fsp.rm(tmp, { force: true })
+          return { ok: false, errors: { file: `Видео слишком большое (не больше ${Math.round(VIDEO_MAX_BYTES / 1024 / 1024)} МБ)` } }
+        }
+        await handle.write(buf)
+      }
+      await handle.close(); handle = null
+      if (!size) {
+        await fsp.rm(tmp, { force: true })
+        return { ok: false, errors: { file: 'Файл видео пустой' } }
+      }
+      return { ok: true, tmp, size }
+    } catch (err) {
+      if (handle) await handle.close().catch(() => {})
+      await fsp.rm(tmp, { force: true }).catch(() => {})
+      throw err
+    }
+  }
+
+  // загрузка нового видео: id и имя файла в data/videos придумывает сервер
+  async function addVideo(source, { filename, mime } = {}) {
+    const ext = videoExtFrom(filename, mime)
+    const rec = await receiveVideo(source, ext)
+    if (!rec.ok) return rec
+    const id = newVideoId()
+    const fileName = `${id}.${ext}`
+    try {
+      await fsp.rename(rec.tmp, path.join(videoDir, fileName))
+    } catch (err) {
+      await fsp.rm(rec.tmp, { force: true }).catch(() => {})
+      throw err
+    }
+    const base = String(filename || '').replace(/\.[^./\\]+$/, '')
+    const item = { id, title: oneLine(base).slice(0, TITLE_MAX) || 'Видео', src: `/api/videos/${fileName}`, poster: null, desc: '' }
+    videos.push(item)
+    await scheduleSave()
+    return { ok: true, video: videoView(item), size: rec.size }
+  }
+
+  // замена файла у существующего видео: id, название, обложка и описание остаются
+  async function replaceVideo(id, source, { filename, mime } = {}) {
+    const item = findVideo(id)
+    if (!item) return { notFound: true }
+    const ext = videoExtFrom(filename, mime)
+    const rec = await receiveVideo(source, ext)
+    if (!rec.ok) return rec
+    const fileName = `${id}.${ext}`
+    try {
+      for (const f of await fsp.readdir(videoDir)) {
+        if (f.startsWith(`${id}.`)) await fsp.rm(path.join(videoDir, f), { force: true })
+      }
+      await fsp.rename(rec.tmp, path.join(videoDir, fileName))
+    } catch (err) {
+      await fsp.rm(rec.tmp, { force: true }).catch(() => {})
+      throw err
+    }
+    item.src = `/api/videos/${fileName}`
+    await scheduleSave()
+    return { ok: true, video: videoView(item), size: rec.size }
+  }
+
+  async function updateVideo(id, body) {
+    const item = findVideo(id)
+    if (!item) return { notFound: true }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return { ok: false, errors: { _: 'Ожидается JSON-объект' } }
+    const out = {}
+    const errors = {}
+    if (body.title !== undefined) {
+      const title = typeof body.title === 'string' ? oneLine(body.title) : ''
+      if (!title) errors.title = 'Укажите название'
+      else if (title.length > TITLE_MAX) errors.title = `Название слишком длинное (не больше ${TITLE_MAX} символов)`
+      else out.title = title
+    }
+    if (body.desc !== undefined) {
+      if (typeof body.desc !== 'string') errors.desc = 'Описание — это текст'
+      else {
+        const desc = cleanVideoDesc(body.desc)
+        if (desc.length > VIDEO_DESC_MAX) errors.desc = `Описание слишком длинное (не больше ${VIDEO_DESC_MAX} символов)`
+        else out.desc = desc
+      }
+    }
+    if (!Object.keys(out).length && !Object.keys(errors).length) errors._ = 'Нечего менять: передайте title и/или desc'
+    if (Object.keys(errors).length) return { ok: false, errors }
+    Object.assign(item, out)
+    await scheduleSave()
+    return { ok: true, video: videoView(item) }
+  }
+
+  // обложка видео хранится в data/media как video-<id>.<расширение>
+  async function setVideoPoster(id, dataUrl) {
+    const item = findVideo(id)
+    if (!item) return { notFound: true }
+    const r = await saveMedia(`video-${id}`, dataUrl)
+    if (!r.ok) return r
+    item.poster = r.url
+    await scheduleSave()
+    return { ok: true, url: r.url, video: videoView(item) }
+  }
+
+  async function removeVideoPoster(id) {
+    const item = findVideo(id)
+    if (!item) return { notFound: true }
+    await removeMedia(`video-${id}`)
+    item.poster = null
+    await scheduleSave()
+    return { ok: true, video: videoView(item) }
+  }
+
+  async function removeVideo(id) {
+    const at = videos.findIndex((v) => v.id === id)
+    if (at < 0) return { notFound: true }
+    const [item] = videos.splice(at, 1)
+    await removeMedia(`video-${id}`)
+    if (item.src.startsWith('/api/videos/')) {
+      const name = item.src.slice('/api/videos/'.length)
+      if (VIDEO_FILE_RE.test(name) && !videos.some((v) => v.src === item.src)) await fsp.rm(path.join(videoDir, name), { force: true })
+    }
+    await scheduleSave()
+    return { ok: true }
+  }
+
+  async function reorderVideos(body) {
+    const order = Array.isArray(body?.order) ? body.order : null
+    const current = videos.map((v) => v.id)
+    const ok = order && order.length === current.length && new Set(order).size === order.length
+      && order.every((id) => typeof id === 'string' && current.includes(id))
+    if (!ok) return { ok: false, errors: { order: 'Передайте полный порядок всех видео — каждое по одному разу' } }
+    videos = order.map((id) => findVideo(id))
+    await scheduleSave()
+    return { ok: true, videos: listVideos() }
+  }
+
+  // отдача видео из data/videos: имя проверено по маске — за пределы videoDir выйти нельзя
+  function videoFile(name) {
+    if (!VIDEO_FILE_RE.test(name)) return null
+    const wanted = path.join(videoDir, name)
+    if (!wanted.startsWith(videoDir + path.sep)) return null
+    try {
+      const s = fs.statSync(wanted)
+      if (s.isFile()) return { file: wanted, size: s.size, mtimeMs: s.mtimeMs, type: VIDEO_TYPES[path.extname(name).slice(1)] || 'application/octet-stream', mtime: s.mtime }
     } catch { return null }
     return null
   }
@@ -1090,8 +1374,10 @@ export function createContentStore(dir, { log = (level, msg) => console[level ==
   return {
     file, palette: () => PALETTE.map((p) => ({ ...p })), letters: () => LETTERS.split(''),
     list, pageList, deletedList, publicPages, publicAll, publicTerms, listTariffs, publicTariffs, publicTariffIntro, publicIntro, privacyDoc,
+    listVideos, publicVideos,
     findTariff, create, update, remove, updateTerms, updateTariff, createTariff, removeTariff, updateTariffIntro, updateIntro, updatePrivacy,
     saveMedia, removeMedia, mediaFile,
+    addVideo, replaceVideo, updateVideo, removeVideo, setVideoPoster, removeVideoPoster, reorderVideos, videoFile,
     reorderPages, reorderSections, updatePage, createPage, removePage, restorePage, flush,
     reorderTariffs, historyOf, restoreVersion, restoreOriginal,
     updatedAt: () => updatedAt,

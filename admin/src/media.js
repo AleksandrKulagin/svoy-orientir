@@ -31,5 +31,17 @@ export async function uploadMedia(name, file) {
   return res.url
 }
 
+// Обложка видео: сохраняется сразу вместе с привязкой к ролику (PUT …/videos/:id/poster)
+export async function uploadVideoPoster(id, file) {
+  const problem = checkImageFile(file)
+  if (problem) throw new Error(problem)
+  const dataUrl = await readAsDataUrl(file)
+  return api(`/api/admin/videos/${id}/poster`, { method: 'PUT', body: { dataUrl } })
+}
+
+export async function removeVideoPoster(id) {
+  return api(`/api/admin/videos/${id}/poster`, { method: 'DELETE' })
+}
+
 // Читаемый текст ошибки из ответа сервера
 export const errorText = (ex) => Object.values(ex?.data?.fields || {})[0] || ex?.message || 'Не удалось загрузить картинку'

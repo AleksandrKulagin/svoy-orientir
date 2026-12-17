@@ -4,6 +4,7 @@
 // и картинки — в data/constants.js.
 import { useEffect, useState } from 'react'
 import './styles.css'
+import '../shared/video-player.css'
 import Header from './components/Header.jsx'
 import MobileMenu from './components/MobileMenu.jsx'
 import Hero from './components/Hero.jsx'
@@ -31,8 +32,8 @@ export default function App() {
   const [open, setOpen] = useState(null) // какое окно открыто: { id } | { letter } | { tariff }
   const [menuOpen, setMenuOpen] = useMobileMenu()
 
-  // контент, правящийся в админ-панели (окна, разделы, глоссарий, тарифы, тексты, политика)
-  const { sections, sitePages, terms, tariffCards, tariffIntro, introText, privacy, siteUpdated } = useSiteContent()
+  // контент, правящийся в админ-панели (окна, разделы, глоссарий, тарифы, тексты, политика, видео)
+  const { sections, sitePages, terms, tariffCards, tariffIntro, introText, privacy, videos, siteUpdated } = useSiteContent()
   const NAV = navFromPages(sitePages)
   const { scrolled, showTop, activeId } = useScrollSpy(NAV.map(([id]) => id))
 
@@ -113,7 +114,7 @@ export default function App() {
 
       {open && (open.tariff
         ? <EnrollDialog tariff={open.tariff} tariffs={tariffCards} onClose={() => setOpen(null)} />
-        : <Dialog data={open} sections={sections} terms={terms} onClose={() => setOpen(null)} />)}
+        : <Dialog data={open} sections={sections} terms={terms} videos={videos} onClose={() => setOpen(null)} />)}
 
       {/* панель обновила сайт, пока он открыт: заблюреное окно с кнопкой «Обновить страницу» */}
       {siteUpdated && <UpdateNotice />}
