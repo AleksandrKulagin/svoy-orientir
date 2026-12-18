@@ -82,7 +82,6 @@ export default function PrivacyCard({ privacy, onSaved }) {
       <div className="cc-head">
         <h2>Политика обработки персональных данных</h2>
         <a className="btn small" href="/privacy" target="_blank" rel="noopener">Открыть страницу</a>
-        <span className="spacer" />
         <BlockMenu blockKey="privacy" label="политики" onSaved={onSaved} />
       </div>
       <p className="hint muted">Каждый пункт — подзаголовок и текст. Правки видны на сайте после перезагрузки страницы.</p>

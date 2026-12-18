@@ -85,10 +85,18 @@ export default function VideosBody({ videos: initialVideos = [] }) {
   const dragOver = (key, e) => {
     const drag = dragRef.current
     if (!drag || drag.type !== 'video' || drag.key === key) return
-    e.preventDefault()
-    e.dataTransfer.dropEffect = 'move'
     const r = e.currentTarget.getBoundingClientRect()
     const before = (e.clientY - r.top) < r.height / 2
+    // место не меняется (было n и останется n, а не n±1) — линию и просвет не показываем
+    const ids = videos.map((v) => v.id)
+    const cur = ids.indexOf(drag.key)
+    const at = ids.filter((id) => id !== drag.key).indexOf(key)
+    if ((before ? at : at + 1) === cur) {
+      if (dropMark) setDropMark(null)
+      return
+    }
+    e.preventDefault()
+    e.dataTransfer.dropEffect = 'move'
     setDropMark({ key, before, h: drag.h || 0 }) // h — высота взятой карточки: столько места освобождается рядом
   }
   const dropVideo = async (targetKey) => {
@@ -97,10 +105,12 @@ export default function VideosBody({ videos: initialVideos = [] }) {
     dragRef.current = null
     const before = dropMark?.before
     setDropMark(null)
+    const cur = videos.map((v) => v.id).indexOf(drag.key)
     const ids = videos.map((v) => v.id).filter((id) => id !== drag.key)
     const at = ids.indexOf(targetKey)
     if (at < 0) return
     ids.splice(before ? at : at + 1, 0, drag.key)
+    if (ids.indexOf(drag.key) === cur) return // место не изменилось — ничего не сохраняем
     await applyOrder(ids)
   }
   const keyMove = (id, dir) => {

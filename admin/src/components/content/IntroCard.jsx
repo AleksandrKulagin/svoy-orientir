@@ -114,7 +114,6 @@ export default function IntroCard({ intro, onSaved }) {
     <form className={`card intro-card${collapsed ? ' is-collapsed' : ''}`} onSubmit={save}>
       <div className="cc-head">
         <h2>Приветственный блок</h2>
-        <span className="spacer" />
         <BlockMenu blockKey="intro" label="приветственного блока" onSaved={onSaved} />
         <button
           className="pg-toggle"

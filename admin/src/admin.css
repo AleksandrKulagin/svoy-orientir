@@ -68,10 +68,6 @@ h2 {
   color: var(--muted);
 }
 
-.spacer {
-  flex: 1;
-}
-
 /* ───── Кнопки: единый вид с сайтом ─────
    Главная кнопка — сплошная зелёная «таблетка» с белым жирным текстом, как «Записаться» на сайте; при наведении
    светлеет (brightness), как кнопки сайта. Остальные — мятные «таблетки», как меню сайта. Опасные — розовые.
@@ -1260,6 +1256,17 @@ td.note {
   outline-offset: 2px;
 }
 
+/* «Сохранить»/«Отмена» при переименовании — той же высоты, что поле ввода (34px; на телефоне 26px) */
+.pg-rename-btn {
+  height: 34px;
+}
+
+/* поле переименования растёт до разумной ширины, но не на всю шапку: кнопки остаются
+   рядом с полем, а не у правого края — не появляются под курсором на месте глаза/карандаша */
+.pg-field-rename {
+  flex: 1 1 240px;
+}
+
 .pg-field.has-help input {
   padding-right: 46px;
 }
@@ -1279,8 +1286,8 @@ td.note {
   font-weight: 700;
   display: inline-grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 24px;
+  height: 24px;
   padding: 0;
   border: 1px solid var(--line);
   border-radius: 999px;
@@ -1336,7 +1343,33 @@ td.note {
   padding: 10px 16px 0;
 }
 
+/* тело раздела при перетаскивании сворачивается анимацией: наружная сетка переводит
+   строку 1fr → 0fr; внутренний слой .pg-windows обрезает содержимое (без собственных
+   отступов — иначе «недосворачивался» бы на высоту отступов), подложка .pg-win-in — отступы и фон */
+.pg-body {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows .22s cubic-bezier(.2, .7, .3, 1);
+}
+
+.pgroup.is-drag-collapsed .pg-body {
+  grid-template-rows: 0fr;
+}
+
+/* шапка перетаскиваемого свернувшегося раздела — как у свёрнутого «шевроном» */
+.pgroup.is-drag-collapsed .pg-head {
+  background: var(--card);
+  border-bottom-color: transparent;
+  border-radius: calc(var(--radius) - 1px);
+}
+
 .pg-windows {
+  overflow: hidden;
+  min-height: 0;
+}
+
+/* подложка окон: отступы, фон и нижнее скругление — как раньше у .pg-windows */
+.pg-win-in {
   padding: 14px 16px;
   display: grid;
   gap: 12px;
@@ -1412,6 +1445,7 @@ td.note {
   flex-wrap: wrap;
   min-width: 0;
   margin: 0;
+  margin-right: auto;
 }
 
 .cc-key {
@@ -1535,19 +1569,7 @@ dialog::backdrop {
   white-space: pre-wrap;
 }
 
-/* комментарий к заявке — фиксированное поле: длинный текст прокручивается внутри,
-   короткий не растягивает карточку */
-.comment-box {
-  height: 78px;
-  overflow-y: auto;
-  padding: 8px 10px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: #fff;
-  white-space: pre-wrap;
-  word-break: break-word;
-  line-height: 1.45;
-}
+/* комментарий к заявке — как остальные поля: длинный текст переносится сам */
 
 .fields a {
   color: var(--brand);
@@ -1819,6 +1841,7 @@ dialog::backdrop {
   position: relative;
   display: inline-flex;
   flex: none;
+  margin-left: auto;
 }
 
 .bm-btn {
@@ -2343,6 +2366,7 @@ dialog::backdrop {
 
 .vid-desc {
   min-height: 92px;
+  resize: vertical;
 }
 
 .vid-progress {
@@ -2830,6 +2854,11 @@ html.is-filedrag .imgdrop:not(.is-busy):not(.is-done) .imgdrop-zone {
     line-height: 24px;
   }
 
+  .pg-rename-btn {
+    height: 26px;
+    padding: 0 10px;
+  }
+
   /* на телефоне алфавит в 3 строки (10 + 10 + 8) */
   .gl-letters {
     grid-template-columns: repeat(10, minmax(0, 1fr));
@@ -3055,15 +3084,6 @@ label .hf>textarea {
   opacity: .4;
   cursor: default;
   filter: none;
-}
-
-/* шрифты как на сайте: названия окон и тарифов — акцентные; служебные поля не берут системный шрифт */
-.f-site {
-  font-family: var(--font-accent);
-}
-
-.f-site .cc-key {
-  font-family: var(--font-main);
 }
 
 button,

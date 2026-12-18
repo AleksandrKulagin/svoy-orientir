@@ -84,7 +84,7 @@ export default function ApplicationDialog({ item, statuses, dialogOpenRef, onClo
           {row('Цена', priceText(item.price))}
           {row('Имя', item.name)}
           {row('Контакт', <a className="contact" href={contactHref(item.contact)}>{item.contact}</a>)}
-          {row('Комментарий', <div className="comment-box">{item.comment || '—'}</div>)}
+          {row('Комментарий', item.comment || '—')}
           {item.updatedAt ? row('Изменена', fmtDate(item.updatedAt)) : null}
         </dl>
         <label>Статус
@@ -102,7 +102,6 @@ export default function ApplicationDialog({ item, statuses, dialogOpenRef, onClo
         {error && <p className="error" role="alert">{error}</p>}
         <div className="detail-actions">
           <button className="btn primary" type="submit" disabled={busy}>Сохранить</button>
-          <span className="spacer" />
           {!confirming && (
             <button className="btn danger btn-delete" type="button" title="Удалить заявку" aria-label={`Удалить заявку №${item.id}`} onClick={() => setConfirming(true)}>
               {trashIcon()}

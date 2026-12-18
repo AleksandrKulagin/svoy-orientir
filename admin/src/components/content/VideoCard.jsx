@@ -251,7 +251,6 @@ export default function VideoCard({ video, onUpdated, onDeleted, keyMove, dragSt
       <div className="detail-actions">
         <button className="btn primary" type="submit" disabled={saving || !dirty}>{saving ? 'Сохраняем…' : 'Сохранить'}</button>
         <button className="btn" type="button" disabled={!dirty || saving} title="Отменить правки: вернуть сохранённые название и описание" onClick={reset}>Отменить изменения</button>
-        <span className="spacer" />
         {!confirming && (
           <button className="btn danger btn-delete" type="button" title="Удалить видео" aria-label={`Удалить видео «${video.title}»`} onClick={() => setConfirming(true)}>
             {trashIcon()}

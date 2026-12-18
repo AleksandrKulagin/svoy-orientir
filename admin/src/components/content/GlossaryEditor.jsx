@@ -3,13 +3,11 @@
 // автоматически встаёт на свою букву (по первой букве названия), редактор этой буквы
 // открывается после сохранения. Чип с числом — сколько терминов уже на букве.
 // Описание термина растёт по содержимому (автовысота); кнопка удаления всегда круглая.
-// «Отменить изменения» гаснет, пока наполнение буквы совпадает с сохранённым.
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../../api.js'
 import { useToast } from '../../toast.jsx'
 import { trashIcon } from '../icons.jsx'
 import BlockMenu from './BlockMenu.jsx'
-import HistoryField from '../HistoryField.jsx'
 
 // textarea с автовысотой: высота подстраивается под содержимое — без лишних пустых строк
 // и без прокрутки внутри поля
@@ -41,8 +39,6 @@ export default function GlossaryEditor({ letters, terms, onSaved }) {
   const [openLetter, setOpenLetter] = useState(null)
   const [rows, setRows] = useState([])      // [{ term, text }] — термины открытой буквы
   const [error, setError] = useState('')
-  const savedJson = useRef('')              // сохранённое наполнение открытой буквы
-  const [dirty, setDirty] = useState(false)
 
   // ── добавление термина под алфавитом: буква определяется по первой букве названия ──
   const [adding, setAdding] = useState(false)
@@ -59,10 +55,7 @@ export default function GlossaryEditor({ letters, terms, onSaved }) {
     setAddError('')
     setOpenLetter(letter)
     setError('')
-    const list = (terms[letter] || []).map(newRow)
-    savedJson.current = JSON.stringify(list)
-    setDirty(false)
-    setRows(list)
+    setRows((terms[letter] || []).map(newRow))
   }
   const close = () => { setOpenLetter(null); setRows([]); setError('') }
 
@@ -71,9 +64,6 @@ export default function GlossaryEditor({ letters, terms, onSaved }) {
     const next = rs.filter((_, k) => k !== i)
     return next.length ? next : [newRow()] // последнюю строку не убираем
   })
-
-  // «Отменить изменения» активна, пока наполнение отличается от сохранённого
-  useEffect(() => { setDirty(openLetter !== null && JSON.stringify(rows) !== savedJson.current) }, [rows, openLetter])
 
   const save = async () => {
     setError('')
@@ -87,12 +77,6 @@ export default function GlossaryEditor({ letters, terms, onSaved }) {
     } catch (ex) {
       if (ex.status !== 401) setError(Object.values(ex.data?.fields || {})[0] || ex.message)
     }
-  }
-
-  const reset = () => {
-    setRows(JSON.parse(savedJson.current))
-    setError('')
-    toast('Правки отменены — термины вернулись к сохранённым')
   }
 
   const cancelAdd = () => {
@@ -167,7 +151,6 @@ export default function GlossaryEditor({ letters, terms, onSaved }) {
           <form className="gl-add" onSubmit={addTerm}>
             <div className="gl-add-head">
               <h3>Новый термин</h3>
-              <span className="spacer" />
               <button
                 className="pg-ico gl-close"
                 type="button"
@@ -215,7 +198,6 @@ export default function GlossaryEditor({ letters, terms, onSaved }) {
         <div className="gl-editor">
           <div className="cc-head">
             <h3>Термины на букву «{openLetter}»</h3>
-            <span className="spacer" />
             <BlockMenu blockKey={`terms:${openLetter}`} label={`буквы «${openLetter}»`} onSaved={onSaved} />
             <button
               className="pg-ico gl-close"
@@ -233,9 +215,7 @@ export default function GlossaryEditor({ letters, terms, onSaved }) {
               {rows.map((t, i) => (
                 <div key={t.id} className="gl-row">
                   <input value={t.term} maxLength="120" placeholder="Термин" aria-label="Термин" onChange={(e) => setRow(i, { term: e.target.value })} />
-                  <HistoryField value={t.text} onValue={(text) => setRow(i, { text })}>
-                    <AutoTextarea maxLength="2000" placeholder="Определение — покажется в окне буквы на сайте" aria-label="Определение термина" value={t.text} onChange={(e) => setRow(i, { text: e.target.value })} />
-                  </HistoryField>
+                  <AutoTextarea maxLength="2000" placeholder="Определение — покажется в окне буквы на сайте" aria-label="Определение термина" value={t.text} onChange={(e) => setRow(i, { text: e.target.value })} />
                   <button className="btn-icon small danger" type="button" title="Удалить термин" aria-label={`Удалить термин «${t.term || i + 1}»`} onClick={() => removeRow(i)}>{trashIcon()}</button>
                 </div>
               ))}
@@ -245,7 +225,6 @@ export default function GlossaryEditor({ letters, terms, onSaved }) {
           )}
           <div className="detail-actions">
             <button className="btn primary" type="button" disabled={!rows.length} onClick={save}>Сохранить</button>
-            <button className="btn" type="button" disabled={!dirty} title="Отменить правки: вернуть сохранённые термины" onClick={reset}>Отменить изменения</button>
           </div>
         </div>
       )}

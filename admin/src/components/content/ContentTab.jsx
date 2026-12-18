@@ -117,15 +117,26 @@ export default function ContentTab({ visible }) {
   const dragOver = (type, key, e) => {
     const drag = dragRef.current
     if (!drag || drag.type !== type || drag.key === key) return
+    let keys // порядок, относительно которого считается место блока
     if (type === 'window') {
       // окна меняются местами только внутри своего раздела
       const target = sections.find((s) => s.key === key)
       if (!target || target.page !== drag.page) return
+      keys = winOrder[drag.page] || sections.filter((s) => s.page === drag.page).map((s) => s.key)
+    } else {
+      keys = derivedPages.map((p) => p.key)
+    }
+    const r = e.currentTarget.getBoundingClientRect()
+    const before = (e.clientY - r.top) < r.height / 2
+    // место не меняется (было n и останется n, а не n±1) — линию и просвет не показываем
+    const cur = keys.indexOf(drag.key)
+    const at = keys.filter((k) => k !== drag.key).indexOf(key)
+    if ((before ? at : at + 1) === cur) {
+      if (dropMark) setDropMark(null)
+      return
     }
     e.preventDefault()
     e.dataTransfer.dropEffect = 'move'
-    const r = e.currentTarget.getBoundingClientRect()
-    const before = (e.clientY - r.top) < r.height / 2
     setDropMark({ type, key, before, h: drag.h || 0 }) // h — высота взятого блока: столько места освобождается рядом
   }
 
@@ -136,10 +147,12 @@ export default function ContentTab({ visible }) {
     const before = dropMark?.before
     clearDropMark()
     const currentKeys = winOrder[drag.page] || sections.filter((s) => s.page === drag.page).map((s) => s.key)
+    const cur = currentKeys.indexOf(drag.key)
     const keys = currentKeys.filter((k) => k !== drag.key)
     const at = keys.indexOf(targetKey)
     if (at < 0) return
     keys.splice(before ? at : at + 1, 0, drag.key)
+    if (keys.indexOf(drag.key) === cur) return // место не изменилось — ничего не сохраняем
     await applyWindowOrder(drag.page, keys)
   }
 
@@ -149,10 +162,12 @@ export default function ContentTab({ visible }) {
     dragRef.current = null
     const before = dropMark?.before
     clearDropMark()
+    const cur = derivedPages.map((p) => p.key).indexOf(drag.key)
     const order = derivedPages.map((p) => p.key).filter((k) => k !== drag.key)
     const at = order.indexOf(targetKey)
     if (at < 0) return
     order.splice(before ? at : at + 1, 0, drag.key)
+    if (order.indexOf(drag.key) === cur) return // место не изменилось — ничего не сохраняем
     await applyPageOrder(order)
   }
 

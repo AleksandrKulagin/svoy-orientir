@@ -112,10 +112,18 @@ export default function TariffsBody({ tariffIntro, tariffs, palette, onSaved }) 
   const dragOver = (key, e) => {
     const drag = dragRef.current
     if (!drag || drag.type !== 'tariff' || drag.key === key) return
-    e.preventDefault()
-    e.dataTransfer.dropEffect = 'move'
     const r = e.currentTarget.getBoundingClientRect()
     const before = (e.clientY - r.top) < r.height / 2
+    // место не меняется (было n и останется n, а не n±1) — линию и просвет не показываем
+    const keys = orderOverride || tariffs.map((t) => t.key)
+    const cur = keys.indexOf(drag.key)
+    const at = keys.filter((k) => k !== drag.key).indexOf(key)
+    if ((before ? at : at + 1) === cur) {
+      if (dropMark) setDropMark(null)
+      return
+    }
+    e.preventDefault()
+    e.dataTransfer.dropEffect = 'move'
     setDropMark({ key, before, h: drag.h || 0 }) // h — высота взятой карточки: столько места освобождается рядом
   }
   const dropTariff = async (targetKey) => {
@@ -124,10 +132,13 @@ export default function TariffsBody({ tariffIntro, tariffs, palette, onSaved }) 
     dragRef.current = null
     const before = dropMark?.before
     setDropMark(null)
-    const keys = (orderOverride || tariffs.map((t) => t.key)).filter((k) => k !== drag.key)
+    const source = orderOverride || tariffs.map((t) => t.key)
+    const cur = source.indexOf(drag.key)
+    const keys = source.filter((k) => k !== drag.key)
     const at = keys.indexOf(targetKey)
     if (at < 0) return
     keys.splice(before ? at : at + 1, 0, drag.key)
+    if (keys.indexOf(drag.key) === cur) return // место не изменилось — ничего не сохраняем
     // FLIP: запоминаем позиции карточек до смены порядка
     const rects = new Map()
     cardsRef.current?.querySelectorAll('[data-tariff-key]').forEach((el) => rects.set(el.getAttribute('data-tariff-key'), el.getBoundingClientRect()))
@@ -167,7 +178,6 @@ export default function TariffsBody({ tariffIntro, tariffs, palette, onSaved }) 
       <form className="card tg-intro" onSubmit={saveIntro}>
         <div className="cc-head">
           <h3>Текст раздела</h3>
-          <span className="spacer" />
           <BlockMenu blockKey="tariff-intro" label="текста раздела «Тарифы»" onSaved={onSaved} />
         </div>
         <p className="hint muted">Один блок на весь раздел: каждая строка — абзац. Пункты с точками, тире или цифрами — кнопками над полем. Выделите часть строки и примените оформление.</p>

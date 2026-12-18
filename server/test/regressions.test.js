@@ -283,9 +283,24 @@ test('панель: поле переименования раздела вст�
   const css = readSrc('admin/src/admin.css')
   assert.match(css, /\.pg-title-input \{[^}]*height: 34px;/, 'высота поля — как у кнопок шапки (34px)')
   assert.match(css, /\.pg-title-input \{[^}]*border-radius: 10px;/, 'скругление поля — как у остальных полей')
+  assert.match(css, /\.pg-rename-btn \{[^}]*height: 34px;/, 'кнопки «Сохранить»/«Отмена» — той же высоты, что поле')
+  assert.match(css, /\.pg-body \{[^}]*grid-template-rows: 1fr;/, 'тело раздела анимируется сеткой 1fr → 0fr')
+  assert.match(css, /\.pgroup\.is-drag-collapsed \.pg-body \{[^}]*grid-template-rows: 0fr;/, 'раздел сворачивается при перетаскивании')
   const src = readSrc('admin/src/components/content/PageGroup.jsx')
   assert.match(src, /\{renaming \? \(/, 'при переименовании в шапке показывается поле ввода')
   assert.doesNotMatch(src, /renameRow/, 'отдельной строки переименования больше нет')
+  // при неизменной позиции линия и просвет не показываются — во всех четырёх списках
+  const tab = readSrc('admin/src/components/content/ContentTab.jsx')
+  assert.match(tab, /место не меняется/, 'разделы и окна')
+  assert.match(readSrc('admin/src/components/content/TariffsBody.jsx'), /место не меняется/, 'тарифы')
+  assert.match(readSrc('admin/src/components/content/VideosBody.jsx'), /место не меняется/, 'видео')
+  assert.match(src, /is-drag-collapsed/, 'раздел сворачивается при перетаскивании')
+})
+
+test('панель: у терминов глоссария нет кнопок «Отменить»/«Вернуть»', () => {
+  const src = readSrc('admin/src/components/content/GlossaryEditor.jsx')
+  assert.doesNotMatch(src, /HistoryField/, 'обёртка с кнопками отмены/вернуть у полей терминов убрана')
+  assert.doesNotMatch(src, /Отменить изменения/, 'кнопки «Отменить изменения» в редакторе буквы нет')
 })
 
 test('панель: поля набраны шрифтами сайта (значения из styles.css), а в общих правилах нет «выдуманных»', () => {
