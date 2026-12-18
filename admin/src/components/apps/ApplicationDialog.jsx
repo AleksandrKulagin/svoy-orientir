@@ -80,10 +80,11 @@ export default function ApplicationDialog({ item, statuses, dialogOpenRef, onClo
         </div>
         <dl className="fields">
           {row('Получена', fmtDate(item.createdAt))}
-          {row('Тариф', `${item.tariff?.title || '—'} — ${priceText(item.price)}`)}
+          {row('Тариф', item.tariff?.title || '—')}
+          {row('Цена', priceText(item.price))}
           {row('Имя', item.name)}
           {row('Контакт', <a className="contact" href={contactHref(item.contact)}>{item.contact}</a>)}
-          {row('Комментарий', item.comment || '—')}
+          {row('Комментарий', <div className="comment-box">{item.comment || '—'}</div>)}
           {item.updatedAt ? row('Изменена', fmtDate(item.updatedAt)) : null}
         </dl>
         <label>Статус

@@ -89,14 +89,14 @@ export default function VideosBody({ videos: initialVideos = [] }) {
     e.dataTransfer.dropEffect = 'move'
     const r = e.currentTarget.getBoundingClientRect()
     const before = (e.clientY - r.top) < r.height / 2
-    setDropMark({ key, before })
+    setDropMark({ key, before, h: drag.h || 0 }) // h — высота взятой карточки: столько места освобождается рядом
   }
   const dropVideo = async (targetKey) => {
     const drag = dragRef.current
+    if (!drag || drag.type !== 'video' || drag.key === targetKey) return
     dragRef.current = null
     const before = dropMark?.before
     setDropMark(null)
-    if (!drag || drag.type !== 'video' || drag.key === targetKey) return
     const ids = videos.map((v) => v.id).filter((id) => id !== drag.key)
     const at = ids.indexOf(targetKey)
     if (at < 0) return
@@ -147,7 +147,20 @@ export default function VideosBody({ videos: initialVideos = [] }) {
 
       {!videos.length && <p className="hint muted pg-empty">Видео пока нет — добавьте первое кнопкой «+ Добавить видео».</p>}
 
-      <div className="vid-cards" ref={cardsRef}>
+      <div
+        className="vid-cards"
+        ref={cardsRef}
+        onDragOver={(e) => {
+          if (!dropMark) return
+          e.preventDefault()
+          e.dataTransfer.dropEffect = 'move'
+        }}
+        onDrop={(e) => {
+          if (!dropMark) return
+          e.preventDefault()
+          dropVideo(dropMark.key)
+        }}
+      >
         {videos.map((v) => (
           <VideoCard
             key={v.id}

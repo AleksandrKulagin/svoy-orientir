@@ -112,9 +112,10 @@ export default function WindowCard({ section, presetPage, pages, palette, sectio
       ref={cardRef}
       className={`card content-card${isAdd ? ' add' : ''}${isDropTarget ? (dropMark.before ? ' drop-before' : ' drop-after') : ''}`}
       data-window-key={section?.key}
+      style={isDropTarget && dropMark?.h ? { '--drop-gap': `${dropMark.h}px` } : undefined}
       onSubmit={save}
       onDragOver={dragOver && !isAdd ? (e) => dragOver('window', section.key, e) : undefined}
-      onDrop={dropWindow && !isAdd ? (e) => dropWindow(section.key) : undefined}
+      onDrop={dropWindow && !isAdd ? (e) => { e.preventDefault(); dropWindow(section.key) } : undefined}
     >
       <div className="cc-head">
         {!isAdd && dragStart && (
@@ -127,7 +128,7 @@ export default function WindowCard({ section, presetPage, pages, palette, sectio
             aria-label={`Перетащить окно «${section.title}»`}
             onKeyDown={keyMove}
             onDragStart={(e) => {
-              dragStart({ type: 'window', key: section.key, page: section.page })
+              dragStart({ type: 'window', key: section.key, page: section.page, h: Math.round(Math.min(cardRef.current?.getBoundingClientRect().height || 0, 240)) })
               e.dataTransfer.effectAllowed = 'move'
               try { e.dataTransfer.setData('text/plain', section.key) } catch { /* ignore */ }
               startGhostDrag(e, cardRef.current) // взятая карточка едет за курсором

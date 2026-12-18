@@ -126,15 +126,15 @@ export default function ContentTab({ visible }) {
     e.dataTransfer.dropEffect = 'move'
     const r = e.currentTarget.getBoundingClientRect()
     const before = (e.clientY - r.top) < r.height / 2
-    setDropMark({ type, key, before })
+    setDropMark({ type, key, before, h: drag.h || 0 }) // h — высота взятого блока: столько места освобождается рядом
   }
 
   const dropWindow = async (targetKey) => {
     const drag = dragRef.current
+    if (!drag || drag.type !== 'window') return // чужой тип (например, раздел) обрабатывает свой обработчик выше по дереву
     dragRef.current = null
     const before = dropMark?.before
     clearDropMark()
-    if (!drag || drag.type !== 'window') return
     const currentKeys = winOrder[drag.page] || sections.filter((s) => s.page === drag.page).map((s) => s.key)
     const keys = currentKeys.filter((k) => k !== drag.key)
     const at = keys.indexOf(targetKey)
@@ -145,10 +145,10 @@ export default function ContentTab({ visible }) {
 
   const dropPage = async (targetKey) => {
     const drag = dragRef.current
+    if (!drag || drag.type !== 'page') return
     dragRef.current = null
     const before = dropMark?.before
     clearDropMark()
-    if (!drag || drag.type !== 'page') return
     const order = derivedPages.map((p) => p.key).filter((k) => k !== drag.key)
     const at = order.indexOf(targetKey)
     if (at < 0) return
@@ -163,7 +163,20 @@ export default function ContentTab({ visible }) {
       <p className="content-lead muted">Разделы страницы можно перетаскивать, сворачивать, скрывать, переименовывать и удалять. Можно добавлять свои разделы. Внутри разделов — папки: их заголовок, цвет и содержание. Правки видны на сайте после перезагрузки страницы.</p>
       <IntroCard key={`intro-${revision}`} intro={content.intro} onSaved={loadContent} />
       <AddSectionBar key={`addsec-${revision}`} palette={palette} onSaved={loadContent} />
-      <div className="pg-groups" ref={groupsRef}>
+      <div
+        className="pg-groups"
+        ref={groupsRef}
+        onDragOver={(e) => {
+          if (dropMark?.type !== 'page') return
+          e.preventDefault()
+          e.dataTransfer.dropEffect = 'move'
+        }}
+        onDrop={(e) => {
+          if (dropMark?.type !== 'page') return
+          e.preventDefault()
+          dropPage(dropMark.key)
+        }}
+      >
         {derivedPages.map((p) => (
           <PageGroup
             key={`${p.key}-${revision}`}

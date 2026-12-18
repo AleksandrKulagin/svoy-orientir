@@ -44,13 +44,14 @@ function HelpMark({ text }) {
 
 const PAGE_NOTES = {
   glossary: 'Ниже — весь алфавит сайта: наполните термины по каждой букве. Термины покажутся в окнах букв на сайте.',
-  tariffs: 'Ниже — текст и карточки тарифов. Окна-разделы, если добавить, встанут под карточками.',
+  tariffs: 'Ниже — текст и карточки тарифов. Окна-разделы, если они уже есть, встанут под карточками.',
 }
 
 export default function PageGroup({ page, pages, palette, sections, content, deleted = false, onSaved, dragStart, dragEnd, dragOver, dropPage, dropWindow, dropMark, winOrder, applyPageOrder, applyWindowOrder }) {
   const toast = useToast()
   const [collapsed, setCollapsed] = useState(() => (deleted ? false : readCollapsed().has(page.key)))
   const [renaming, setRenaming] = useState(false)
+  const [renameValue, setRenameValue] = useState(page.title)
   const [colorPop, setColorPop] = useState(false)
   const [colorPick, setColorPick] = useState(null)
   const [confirming, setConfirming] = useState(false)
@@ -145,23 +146,24 @@ export default function PageGroup({ page, pages, palette, sections, content, del
   const isDropTarget = dropMark && dropMark.type === 'page' && dropMark.key === page.key
   const dropCls = isDropTarget ? (dropMark.before ? ' drop-before' : ' drop-after') : ''
 
-  // в глоссарии новые блоки не добавляют: там термины по буквам
-  const canAddWindows = !deleted && page.key !== 'glossary'
-  const addLabel = page.key === 'tariffs' ? '+ Добавить новый блок' : '+ Добавить папку'
+  // в глоссарии и тарифах новые блоки не добавляют: в глоссарии — термины по буквам,
+  // в тарифах — только карточки тарифов
+  const canAddWindows = !deleted && page.key !== 'glossary' && page.key !== 'tariffs'
 
-  // ── шапка группы ──
+  // ── шапка группы: при переименовании заголовок заменяется полем ввода того же размера,
+  //    поэтому высота шапки не меняется ──
   const head = (
     <div className="pg-head">
       <span
         className="pg-drag"
-        draggable
+        draggable={!renaming}
         role="button"
         tabIndex="0"
         title="Перетащите, чтобы поменять разделы местами"
         aria-label={`Перетащить раздел «${page.title}» — или используйте Enter на ручке`}
         onKeyDown={gripKey}
         onDragStart={(e) => {
-          dragStart({ type: 'page', key: page.key })
+          dragStart({ type: 'page', key: page.key, h: Math.round(Math.min(rootRef.current?.getBoundingClientRect().height || 0, 240)) })
           e.dataTransfer.effectAllowed = 'move'
           try { e.dataTransfer.setData('text/plain', page.key) } catch { /* ignore */ }
           startGhostDrag(e, rootRef.current) // взятый раздел едет за курсором в пределах вкладки
@@ -170,12 +172,36 @@ export default function PageGroup({ page, pages, palette, sections, content, del
       >
         <Grip cls="pg-drag-grip" />
       </span>
-      <h2>{page.title}</h2>
+      {renaming ? (
+        <span className={`pg-field${page.key === 'handy' ? ' has-help' : ''}`}>
+          <input
+            className="pg-title-input"
+            name="title"
+            maxLength="120"
+            value={renameValue}
+            aria-label="Название раздела"
+            autoFocus
+            onChange={(e) => setRenameValue(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') { e.preventDefault(); rename(renameValue.trim()) }
+              if (e.key === 'Escape') { setRenaming(false); setRenameValue(page.title) }
+            }}
+          />
+          {page.key === 'handy' && <HelpMark text={HANDY_HINT} />}
+        </span>
+      ) : (
+        <h2>{page.title}</h2>
+      )}
       <span className="pg-key">{page.custom ? `#${page.key} · свой` : `#${page.key}`}</span>
       {deleted ? <span className="pg-flag is-deleted">Удалён с сайта</span> : page.hidden ? <span className="pg-flag">Скрыт с сайта</span> : null}
       <div className="pg-ops">
         {deleted ? (
           <button className="btn small" type="button" title="Раздел снова появится на сайте со своими окнами" onClick={restore}>Восстановить на сайт</button>
+        ) : renaming ? (
+          <>
+            <button className="btn small primary" type="button" disabled={!renameValue.trim()} onClick={() => rename(renameValue.trim())}>Сохранить</button>
+            <button className="btn small" type="button" onClick={() => { setRenaming(false); setRenameValue(page.title) }}>Отмена</button>
+          </>
         ) : (
           <>
             <button
@@ -191,21 +217,21 @@ export default function PageGroup({ page, pages, palette, sections, content, del
               type="button"
               title="Переименовать раздел"
               aria-label={`Переименовать раздел «${page.title}»`}
-              onClick={() => setRenaming(true)}
+              onClick={() => { setRenameValue(page.title); setRenaming(true) }}
             >{pencilIcon()}</button>
             {page.custom && (
               <button className="btn small" type="button" title="Перекрасить значок и пункт меню" onClick={() => setColorPop(true)}>Цвет</button>
             )}
             <button className="btn-icon small danger" type="button" title="Удалить раздел…" aria-label={`Удалить раздел «${page.title}»`} onClick={() => setConfirming(true)}>{trashIcon()}</button>
             <BlockMenu blockKey={`page:${page.key}`} label={`раздела «${page.title}»`} onSaved={onSaved} />
-            {colorPop && (
-              <span className="pg-color-pop">
-                <SiteSelect options={colorOptions} value={colorPick || palette.find((x) => x.hex === page.hex)?.key || 'mint'} ariaLabel="Цвет раздела" onChange={setColorPick} />
-                <button className="btn small primary" type="button" onClick={() => paint(colorPick || 'mint')}>ОК</button>
-                <button className="btn small" type="button" onClick={() => setColorPop(false)}>Отмена</button>
-              </span>
-            )}
           </>
+        )}
+        {colorPop && (
+          <span className="pg-color-pop">
+            <SiteSelect options={colorOptions} value={colorPick || palette.find((x) => x.hex === page.hex)?.key || 'mint'} ariaLabel="Цвет раздела" onChange={setColorPick} />
+            <button className="btn small primary" type="button" onClick={() => paint(colorPick || 'mint')}>ОК</button>
+            <button className="btn small" type="button" onClick={() => setColorPop(false)}>Отмена</button>
+          </span>
         )}
       </div>
       <button
@@ -221,34 +247,27 @@ export default function PageGroup({ page, pages, palette, sections, content, del
     </div>
   )
 
-  const renameRow = (
-    <div className="pg-rename">
-      <div className={`pg-field${page.key === 'handy' ? ' has-help' : ''}`}>
-        <input
-          name="title"
-          maxLength="120"
-          defaultValue={page.title}
-          aria-label="Название раздела"
-          autoFocus
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') { e.preventDefault(); rename(e.currentTarget.value.trim()) }
-            if (e.key === 'Escape') setRenaming(false)
-          }}
-        />
-        {page.key === 'handy' && <HelpMark text={HANDY_HINT} />}
-      </div>
-      <button className="btn small primary" type="button" onClick={(e) => rename(e.currentTarget.closest('.pg-rename').querySelector('input').value.trim())}>Сохранить</button>
-      <button className="btn small" type="button" onClick={() => setRenaming(false)}>Отмена</button>
-    </div>
-  )
-
   // ── тело раздела: сворачивается «шевроном»; внутри — окна и кнопка добавления ──
   const body = (
-    <div className="pg-windows" hidden={collapsed}>
+    <div
+      className="pg-windows"
+      hidden={collapsed}
+      onDragOver={(e) => {
+        if (dropMark?.type !== 'window') return
+        e.preventDefault()
+        e.dataTransfer.dropEffect = 'move'
+      }}
+      onDrop={(e) => {
+        if (dropMark?.type !== 'window') return
+        e.preventDefault()
+        dropWindow(dropMark.key)
+      }}
+    >
       {page.key === 'glossary' && !deleted && <GlossaryEditor letters={content.letters} terms={content.terms} onSaved={onSaved} />}
       {page.key === 'tariffs' && !deleted && <TariffsBody tariffIntro={content.tariffIntro} tariffs={content.tariffs} palette={palette} onSaved={onSaved} />}
-      {/* в «Тарифах» окна-разделы стоят отдельно от карточек тарифов — отделяем их подзаголовком */}
-      {page.key === 'tariffs' && !deleted && (
+      {/* в «Тарифах» окна-разделы стоят отдельно от карточек тарифов — отделяем их подзаголовком,
+          только если такие окна уже есть (новые блоки после тарифов не добавляются) */}
+      {page.key === 'tariffs' && !deleted && windows.length > 0 && (
         <div className="pg-subtitle">
           <h3>Окна-разделы</h3>
           <span className="cc-key">папки, которые встанут на сайт под карточками тарифов</span>
@@ -279,7 +298,7 @@ export default function PageGroup({ page, pages, palette, sections, content, del
       )}
       {windows.length && PAGE_NOTES[page.key] ? <p className="hint muted pg-empty">{PAGE_NOTES[page.key]}</p> : null}
       {canAddWindows && !showAdd && (
-        <button className="add-window" type="button" onClick={() => setShowAdd(true)}>{addLabel}</button>
+        <button className="add-window" type="button" onClick={() => setShowAdd(true)}>+ Добавить папку</button>
       )}
       {canAddWindows && showAdd && (
         <WindowCard
@@ -301,10 +320,11 @@ export default function PageGroup({ page, pages, palette, sections, content, del
       ref={rootRef}
       className={`pgroup${page.hidden && !deleted ? ' is-hidden' : ''}${deleted ? ' is-deleted' : ''}${collapsed && !deleted ? ' is-collapsed' : ''}${dropCls}`}
       data-page-key={page.key}
+      style={isDropTarget && dropMark?.h ? { '--drop-gap': `${dropMark.h}px` } : undefined}
       onDragOver={(e) => dragOver('page', page.key, e)}
-      onDrop={(e) => dropPage(page.key)}
+      onDrop={(e) => { e.preventDefault(); dropPage(page.key) }}
     >
-      {renaming ? renameRow : head}
+      {head}
       {confirming && (
         <ConfirmDialog
           title={`Удалить раздел «${page.title}»?`}

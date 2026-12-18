@@ -134,9 +134,10 @@ export default function VideoCard({ video, onUpdated, onDeleted, keyMove, dragSt
       ref={cardRef}
       className={`card vid-card${collapsed ? ' is-collapsed' : ''}${isDropTarget ? (dropMark.before ? ' drop-before' : ' drop-after') : ''}`}
       data-video-id={video.id}
+      style={isDropTarget && dropMark?.h ? { '--drop-gap': `${dropMark.h}px` } : undefined}
       onSubmit={save}
       onDragOver={dragOver ? (e) => dragOver(video.id, e) : undefined}
-      onDrop={dropVideo ? (e) => dropVideo(video.id) : undefined}
+      onDrop={dropVideo ? (e) => { e.preventDefault(); dropVideo(video.id) } : undefined}
     >
       <div className="tg-head">
         <span
@@ -148,7 +149,7 @@ export default function VideoCard({ video, onUpdated, onDeleted, keyMove, dragSt
           aria-label={`Перетащить видео «${video.title}» — или используйте Enter на ручке`}
           onKeyDown={keyStep}
           onDragStart={(e) => {
-            dragStart?.({ type: 'video', key: video.id })
+            dragStart?.({ type: 'video', key: video.id, h: Math.round(Math.min(cardRef.current?.getBoundingClientRect().height || 0, 240)) })
             e.dataTransfer.effectAllowed = 'move'
             try { e.dataTransfer.setData('text/plain', video.id) } catch { /* ignore */ }
             startGhostDrag(e, cardRef.current)

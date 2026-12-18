@@ -102,9 +102,10 @@ export default function TariffForm({ tariff, palette, onSaved, keyMove, dragStar
       ref={cardRef}
       className={`card tg-tariff${isHidden ? ' is-hidden' : ''}${isDropTarget ? (dropMark.before ? ' drop-before' : ' drop-after') : ''}`}
       data-tariff-key={tariff.key}
+      style={isDropTarget && dropMark?.h ? { '--drop-gap': `${dropMark.h}px` } : undefined}
       onSubmit={(e) => { e.preventDefault(); save() }}
       onDragOver={dragOver ? (e) => dragOver(tariff.key, e) : undefined}
-      onDrop={dropTariff ? (e) => dropTariff(tariff.key) : undefined}
+      onDrop={dropTariff ? (e) => { e.preventDefault(); dropTariff(tariff.key) } : undefined}
     >
       <div className="tg-head">
         <span
@@ -116,7 +117,7 @@ export default function TariffForm({ tariff, palette, onSaved, keyMove, dragStar
           aria-label={`Перетащить тариф «${tariff.title}» — или используйте Enter на ручке`}
           onKeyDown={keyStep}
           onDragStart={(e) => {
-            dragStart({ type: 'tariff', key: tariff.key })
+            dragStart({ type: 'tariff', key: tariff.key, h: Math.round(Math.min(cardRef.current?.getBoundingClientRect().height || 0, 240)) })
             e.dataTransfer.effectAllowed = 'move'
             try { e.dataTransfer.setData('text/plain', tariff.key) } catch { /* ignore */ }
             startGhostDrag(e, cardRef.current) // взятая карточка едет за курсором

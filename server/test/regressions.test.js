@@ -279,10 +279,13 @@ test('панель: кнопка сброса называется «Убрат�
   assert.match(readSrc('src/styles.css'), /\.ff-main \{\s*font-family: var\(--font-main\);/, 'на сайте у ff-main есть стиль')
 })
 
-test('панель: у строки и поля переименования раздела скругление calc(var(--radius) - 1px)', () => {
+test('панель: поле переименования раздела встроено в шапку и не меняет её высоту', () => {
   const css = readSrc('admin/src/admin.css')
-  assert.match(css, /\.pg-rename \{[^}]*border-radius: calc\(var\(--radius\) - 1px\);/)
-  assert.match(css, /\.pg-rename input \{[^}]*border-radius: calc\(var\(--radius\) - 1px\);/)
+  assert.match(css, /\.pg-title-input \{[^}]*height: 34px;/, 'высота поля — как у кнопок шапки (34px)')
+  assert.match(css, /\.pg-title-input \{[^}]*border-radius: 10px;/, 'скругление поля — как у остальных полей')
+  const src = readSrc('admin/src/components/content/PageGroup.jsx')
+  assert.match(src, /\{renaming \? \(/, 'при переименовании в шапке показывается поле ввода')
+  assert.doesNotMatch(src, /renameRow/, 'отдельной строки переименования больше нет')
 })
 
 test('панель: поля набраны шрифтами сайта (значения из styles.css), а в общих правилах нет «выдуманных»', () => {

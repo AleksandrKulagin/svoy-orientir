@@ -116,14 +116,14 @@ export default function TariffsBody({ tariffIntro, tariffs, palette, onSaved }) 
     e.dataTransfer.dropEffect = 'move'
     const r = e.currentTarget.getBoundingClientRect()
     const before = (e.clientY - r.top) < r.height / 2
-    setDropMark({ key, before })
+    setDropMark({ key, before, h: drag.h || 0 }) // h — высота взятой карточки: столько места освобождается рядом
   }
   const dropTariff = async (targetKey) => {
     const drag = dragRef.current
+    if (!drag || drag.type !== 'tariff') return
     dragRef.current = null
     const before = dropMark?.before
     setDropMark(null)
-    if (!drag || drag.type !== 'tariff') return
     const keys = (orderOverride || tariffs.map((t) => t.key)).filter((k) => k !== drag.key)
     const at = keys.indexOf(targetKey)
     if (at < 0) return
@@ -198,7 +198,20 @@ export default function TariffsBody({ tariffIntro, tariffs, palette, onSaved }) 
         <span className="cc-key">карточки на сайте и цены, по которым принимаются заявки</span>
       </div>
       <AddTariffBar palette={palette} onSaved={onSaved} />
-      <div className="tg-cards" ref={cardsRef}>
+      <div
+        className="tg-cards"
+        ref={cardsRef}
+        onDragOver={(e) => {
+          if (!dropMark) return
+          e.preventDefault()
+          e.dataTransfer.dropEffect = 'move'
+        }}
+        onDrop={(e) => {
+          if (!dropMark) return
+          e.preventDefault()
+          dropTariff(dropMark.key)
+        }}
+      >
         {list.map((t) => (
           <TariffForm
             key={t.key}
