@@ -7,6 +7,8 @@
 import { MARKER_RE, listKind } from '../../../shared/lists.js'
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import SiteSelect from './SiteSelect.jsx'
+import { HistoryButtons } from './HistoryField.jsx'
+import { createHistory, historyKey, isTyping } from './history.js'
 
 export const RICH_FONTS = [
   { value: '', label: 'Обычный' },
@@ -38,6 +40,108 @@ const RichEditor = forwardRef(function RichEditor({ value = '', rows = 4, placeh
   const savedRange = useRef(null) // последнее выделение внутри поля
 
   const area = () => areaRef.current
+
+  // ── своя история правок: кнопки и списки меняют разметку напрямую, и браузерный Ctrl+Z этого не видит ──
+  const hist = useRef(null)
+  const quiet = useRef(false) // идёт составное действие — записать его одним шагом в конце
+  const latest = useRef({})
+  const [can, setCan] = useState({ undo: false, redo: false })
+  const syncHistory = () => setCan({ undo: hist.current.canUndo(), redo: hist.current.canRedo() })
+
+  // снимок содержимого — копии узлов (без строк с разметкой)
+  const copyOf = (node) => {
+    const box = document.createElement('div')
+    box.append(...[...node.childNodes].map((n) => n.cloneNode(true)))
+    box.normalize()
+    return box
+  }
+  const unchanged = (state) => state.box.isEqualNode(copyOf(area()))
+
+  // позиция курсора = [номер строки, номер символа в ней]: переживает замену разметки
+  const pointOf = (node, offset) => {
+    if (node === area()) return [offset, 0]
+    let top = node
+    while (top.parentNode !== area()) top = top.parentNode
+    const r = document.createRange()
+    r.selectNodeContents(top)
+    r.setEnd(node, offset)
+    return [[...area().childNodes].indexOf(top), r.toString().length]
+  }
+  const nodeAt = ([line, ch]) => {
+    const top = area().childNodes[line]
+    if (!top) return [area(), area().childNodes.length]
+    if (top.nodeType === Node.TEXT_NODE) return [top, Math.min(ch, top.length)]
+    const w = document.createTreeWalker(top, NodeFilter.SHOW_TEXT)
+    let left = ch
+    for (let n = w.nextNode(); n; n = w.nextNode()) { if (left <= n.length) return [n, left]; left -= n.length }
+    return [top, 0]
+  }
+  const getSel = () => {
+    const r = currentSel()
+    return r ? [pointOf(r.startContainer, r.startOffset), pointOf(r.endContainer, r.endOffset)] : null
+  }
+  const setSel = (points) => {
+    if (!points) return
+    const r = document.createRange()
+    r.setStart(...nodeAt(points[0]))
+    r.setEnd(...nodeAt(points[1]))
+    const sel = document.getSelection()
+    sel.removeAllRanges(); sel.addRange(r)
+  }
+  // запомнить, где стоял курсор перед правкой: туда он вернётся после «Отменить»
+  const markSel = () => {
+    const state = hist.current?.current()
+    const points = getSel()
+    if (state && points && unchanged(state)) state.sel = points
+  }
+  const markEmpty = () => area().classList.toggle('is-empty', !area().textContent && area().querySelectorAll('div').length <= 1)
+
+  // браузер оставляет после себя то, что не сохранится: <font>, стили, текст мимо строк
+  const tidy = () => {
+    const a = area()
+    const stray = () => [...a.querySelectorAll('font, u, span:not([class])')]
+    const loose = [...a.childNodes].some((n) => n.nodeName !== 'DIV')
+    a.querySelectorAll('[style]').forEach((el) => el.removeAttribute('style'))
+    if (!loose && !stray().length) return
+    const points = getSel()
+    for (const el of stray().reverse()) el.replaceWith(...el.childNodes)
+    if (a.childNodes.length) normalizeBlocks()
+    setSel(points)
+  }
+
+  // любая правка заканчивается здесь: порядок в разметке, шаг истории, сигнал форме
+  const commit = (typing = false, composing = false) => {
+    if (!composing) tidy()
+    markEmpty()
+    if (!unchanged(hist.current.current())) { hist.current.push({ box: copyOf(area()), sel: getSel() }, typing); syncHistory() }
+    onInput?.({})
+    syncBtns()
+  }
+
+  const step = (dir) => {
+    if (!(dir === 'undo' ? hist.current.canUndo() : hist.current.canRedo())) return
+    const state = hist.current[dir]()
+    area().replaceChildren(...copyOf(state.box).childNodes)
+    area().focus()
+    setSel(state.sel)
+    savedRange.current = null
+    markEmpty()
+    syncHistory()
+    syncBtns()
+    onInput?.({})
+  }
+  latest.current = { step, markSel }
+
+  useEffect(() => {
+    const el = area()
+    const onBefore = (e) => {
+      if (e.inputType === 'historyUndo' || e.inputType === 'historyRedo') { e.preventDefault(); latest.current.step(e.inputType === 'historyUndo' ? 'undo' : 'redo') }
+      else if (e.inputType.startsWith('format') && !/^format(Bold|Italic)$/.test(e.inputType)) e.preventDefault() // подчёркивание и т.п. не сохраняется
+      else latest.current.markSel()
+    }
+    el.addEventListener('beforeinput', onBefore)
+    return () => el.removeEventListener('beforeinput', onBefore)
+  }, [])
 
   // ── подсветка кнопок «Ж» и «К»: когда выделение целиком стоит на жирном/курсивном тексте,
   // кнопка выделена (как выделение в текстовых редакторах) — видно, что уже применено.
@@ -103,7 +207,7 @@ const RichEditor = forwardRef(function RichEditor({ value = '', rows = 4, placeh
     if (!currentSel() && savedRange.current) { try { sel.removeAllRanges(); sel.addRange(savedRange.current) } catch { /* ignore */ } }
     return sel
   }
-  const exec = (cmd) => { area().focus(); restoreSel(); document.execCommand(cmd, false, null); savedRange.current = null; syncBtns() }
+  const exec = (cmd) => { area().focus(); restoreSel(); markSel(); document.execCommand(cmd, false, null); savedRange.current = null; syncBtns() }
 
   // Обернуть выделение в span-обёртки (classes — от внешней к внутренней). Выделение из нескольких строк оборачиваем
   // построчно: одна обёртка поверх нескольких <div> склеила бы строки при сохранении. Возвращает обёрнутые span-ы.
@@ -129,9 +233,14 @@ const RichEditor = forwardRef(function RichEditor({ value = '', rows = 4, placeh
       const frag = r.extractContents()
       // plain — сброс оформления: жирный, курсив и прежние шрифт с цветом внутри фрагмента заменяем их текстом
       if (plain) for (const el of [...frag.querySelectorAll('b, i, strong, em, span, u, font')]) el.replaceWith(...el.childNodes)
+      else {
+        // новый шрифт или цвет вытесняет прежний внутри выделения, иначе прежний «побеждал» бы
+        const same = new RegExp(`^(?:${classes.map((c) => c.slice(0, 2)).join('|')})-`)
+        for (const el of [...frag.querySelectorAll('span')].reverse()) if (same.test(el.className)) el.replaceWith(...el.childNodes)
+      }
       inner.append(frag)
       r.insertNode(outer)
-      if (plain) pruneEmpty(block)
+      pruneEmpty(block)
       wrapped.push(outer)
     }
     return wrapped
@@ -150,6 +259,7 @@ const RichEditor = forwardRef(function RichEditor({ value = '', rows = 4, placeh
     const range = currentSel()
     savedRange.current = null
     if (!range || !sel) return
+    markSel()
     try {
       if (range.collapsed) {
         const span = document.createElement('span')
@@ -164,6 +274,7 @@ const RichEditor = forwardRef(function RichEditor({ value = '', rows = 4, placeh
         selectWrapped(sel, wrapRange(range, [cls]))
       }
     } catch { /* выделение не внутри поля — ничего не делаем */ }
+    commit()
   }
 
   const unwrapRichIn = (el, which = /^(?:ff|tc)-/) => {
@@ -186,7 +297,8 @@ const RichEditor = forwardRef(function RichEditor({ value = '', rows = 4, placeh
     const range = currentSel()
     savedRange.current = null
     if (!range || !sel) return
-    if (range.collapsed) { unwrapRichIn(area(), which); return }
+    markSel()
+    if (range.collapsed) { unwrapRichIn(area(), which); commit(); return }
     const targets = [...area().querySelectorAll('span')].filter((sp) => which.test(sp.className.trim()) && range.intersectsNode(sp))
     for (const sp of targets) {
       const parent = sp.parentNode
@@ -195,6 +307,7 @@ const RichEditor = forwardRef(function RichEditor({ value = '', rows = 4, placeh
       sp.remove()
     }
     area().normalize()
+    commit()
   }
 
   // «✕ Убрать оформление»: снимает жирный и курсив, а шрифт и цвет выделенного текста СБРАСЫВАЕТ к основным
@@ -205,6 +318,7 @@ const RichEditor = forwardRef(function RichEditor({ value = '', rows = 4, placeh
     const sel = restoreSel()
     savedRange.current = null
     if (!sel) return
+    markSel()
     normalizeBlocks()
     let range = currentSel()
     if (!range || range.collapsed) {
@@ -213,8 +327,7 @@ const RichEditor = forwardRef(function RichEditor({ value = '', rows = 4, placeh
       sel.removeAllRanges(); sel.addRange(range)
     }
     try { selectWrapped(sel, wrapRange(range, ['ff-main', 'tc-ink'], { plain: true })) } catch (err) { console.error('clearFmt', err) }
-    syncBtns()
-    onInput?.({})
+    commit()
   }
 
   // ── списки ──
@@ -273,12 +386,13 @@ const RichEditor = forwardRef(function RichEditor({ value = '', rows = 4, placeh
     const sel = document.getSelection(); const r = document.createRange()
     r.selectNodeContents(block); r.collapse(false); sel.removeAllRanges(); sel.addRange(r)
   }
-  const changed = () => { onInput?.({}); syncBtns() }
+  const changed = () => commit()
 
   // кнопка списка: у выделенных строк — поставить маркер этого вида; если все уже такие — снять
   const applyList = (kind) => {
     area().focus()
     restoreSel()
+    markSel()
     normalizeBlocks()
     const r = currentSel()
     savedRange.current = null
@@ -312,10 +426,13 @@ const RichEditor = forwardRef(function RichEditor({ value = '', rows = 4, placeh
     const m = block && MARKER_RE.exec(block.textContent)
     if (!m) return
     e.preventDefault()
+    markSel()
     if (block.textContent.length === m[0].length) { // пустой пункт: убираем маркер
       dropLeading(block, m[0].length); block.normalize(); fixFiller(block); placeCaretAtEnd(block)
     } else {
+      quiet.current = true
       document.execCommand('insertParagraph')
+      quiet.current = false
       const nb = blockOf(document.getSelection().anchorNode)
       if (nb && nb !== block) {
         const kind = markerKind(block.textContent)
@@ -352,7 +469,7 @@ const RichEditor = forwardRef(function RichEditor({ value = '', rows = 4, placeh
     block.normalize()
   }
 
-  const load = (text) => {
+  const load = (text, fresh = false) => {
     const el = area()
     el.replaceChildren()
     const lines = String(text).split('\n')
@@ -364,6 +481,12 @@ const RichEditor = forwardRef(function RichEditor({ value = '', rows = 4, placeh
     if (!el.children.length) el.append(document.createElement('div'))
     // строка с <br> в конце, чтобы пустое поле не схлопывалось и Enter работал предсказуемо
     if (!el.lastChild.childNodes.length) el.lastChild.append(document.createElement('br'))
+    markEmpty()
+    // при появлении поля история начинается заново; «Отменить изменения» — обычный шаг, его тоже можно отменить
+    const state = { box: copyOf(el), sel: null }
+    if (fresh) hist.current = createHistory(state)
+    else if (!unchanged(hist.current.current())) hist.current.push(state)
+    syncHistory()
   }
 
   // ── сборка текста из поля: блоки → строки, оформление → теги ──
@@ -390,7 +513,7 @@ const RichEditor = forwardRef(function RichEditor({ value = '', rows = 4, placeh
       const m = /^((?:<(?!\/)[^>]*>)+)([-•—–] |\d{1,3}[.)] )/.exec(line)
       return m ? m[2] + m[1] + line.slice(m[0].length) : line
     }
-    const lines = [...area().children].map((block) => serializeInline(block)).join('\n').split('\n').map((l) => hoist(l.trim()).trim())
+    const lines = [...area().childNodes].map((block) => (block.nodeType === Node.TEXT_NODE ? block.textContent.replace(/\u00a0/g, ' ') : serializeInline(block))).join('\n').split('\n').map((l) => hoist(l.trim()).trim())
       .filter((l) => l && !/^(?:[-•—–]|\d{1,3}[.)])$/.test(l)) // строка из одного маркера — пустой пункт, не текст
     return lines.join('\n')
   }
@@ -398,11 +521,13 @@ const RichEditor = forwardRef(function RichEditor({ value = '', rows = 4, placeh
   useImperativeHandle(ref, () => ({ getValue, load }))
 
   // начальное значение — один раз при монтаже; дальше поле живёт своей жизнью
-  useEffect(() => { load(value) /* eslint-disable-line react-hooks/exhaustive-deps */ }, [])
+  useEffect(() => { load(value, true) /* eslint-disable-line react-hooks/exhaustive-deps */ }, [])
 
   return (
     <div className="rte">
       <div className="rte-bar" role="toolbar" aria-label="Оформление текста">
+        <HistoryButtons className="rte-btn" canUndo={can.undo} canRedo={can.redo} onStep={step} />
+        <span className="rte-sep" />
         <button className={`rte-btn${boldOn ? ' is-on' : ''}`} type="button" title="Жирный (Ctrl+B)" aria-label="Жирный" aria-pressed={boldOn} onMouseDown={(e) => e.preventDefault()} onClick={() => exec('bold')}><b>Ж</b></button>
         <button className={`rte-btn${italicOn ? ' is-on' : ''}`} type="button" title="Курсив (Ctrl+I)" aria-label="Курсив" aria-pressed={italicOn} onMouseDown={(e) => e.preventDefault()} onClick={() => exec('italic')}><i>К</i></button>
         {lists && <span className="rte-sep" />}
@@ -427,17 +552,23 @@ const RichEditor = forwardRef(function RichEditor({ value = '', rows = 4, placeh
         onBlur={rememberSel}
         onKeyUp={(e) => { rememberSel(e); syncBtns() }}
         onMouseUp={rememberSel}
-        onInput={(e) => { onInput?.(e); syncBtns() }} // форме нужно знать, что текст менялся («Отменить изменения»)
+        onInput={(e) => { if (!quiet.current) commit(isTyping(e.nativeEvent), e.nativeEvent.isComposing) }}
         onPaste={(e) => {
           // ── вставка только простым текстом: чужая разметка из буфера не ломает поле ──
           e.preventDefault()
           const text = String(e.clipboardData?.getData('text/plain') || '')
+          markSel()
+          quiet.current = true
           document.execCommand('insertText', false, text.replace(/\r\n?/g, '\n'))
+          quiet.current = false
+          commit() // вставка — отдельный шаг истории
         }}
         onKeyDown={(e) => {
           if (lists && e.key === 'Enter') onEnter(e)
-          if ((e.ctrlKey || e.metaKey) && (e.key === 'b' || e.key === 'B')) { e.preventDefault(); exec('bold') }
-          if ((e.ctrlKey || e.metaKey) && (e.key === 'i' || e.key === 'I')) { e.preventDefault(); exec('italic') }
+          const dir = historyKey(e)
+          if (dir) { e.preventDefault(); step(dir) }
+          if ((e.ctrlKey || e.metaKey) && e.code === 'KeyB') { e.preventDefault(); exec('bold') }
+          if ((e.ctrlKey || e.metaKey) && e.code === 'KeyI') { e.preventDefault(); exec('italic') }
         }}
       />
     </div>

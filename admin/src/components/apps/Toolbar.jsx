@@ -23,7 +23,7 @@ export default function Toolbar({ filters, tariffs, onFilter, onRefresh }) {
     <section className="toolbar" aria-label="Поиск и фильтры">
       <input type="search" placeholder="Поиск: имя, e-mail, № заявки" aria-label="Поиск" maxLength="200" value={q} onChange={(e) => onInput(e.target.value)} />
       <SiteSelect
-        options={[{ value: '', label: 'Все тарифы' }, ...tariffs.map((t) => ({ value: t.key, label: t.title }))]}
+        options={[{ value: '', label: 'Все тарифы' }, ...tariffs.map((t) => ({ value: t.key, label: t.title, className: 'f-site' }))]}
         value={filters.tariff}
         ariaLabel="Фильтр по тарифу"
         className="ss-filter"

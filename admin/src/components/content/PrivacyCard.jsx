@@ -85,9 +85,9 @@ export default function PrivacyCard({ privacy, onSaved }) {
         <span className="spacer" />
         <BlockMenu blockKey="privacy" label="политики" onSaved={onSaved} />
       </div>
-      <p className="hint muted">Каждый пункт — заголовок и текст. В тексте можно выделять жирным, курсивом и цветом, а также делать списки с точками, тире и цифрами — кнопками над полем. Правки видны на сайте после перезагрузки страницы.</p>
+      <p className="hint muted">Каждый пункт — подзаголовок и текст. Правки видны на сайте после перезагрузки страницы.</p>
       <div className="field">
-        <span className="field-label">Подзаголовок</span>
+        <h3 className="field-label">Подзаголовок</h3>
         <input value={lead} maxLength="200" aria-label="Подзаголовок политики" onChange={(e) => setLead(e.target.value)} />
       </div>
       <div className="pr-rows">
@@ -96,8 +96,6 @@ export default function PrivacyCard({ privacy, onSaved }) {
             <div className="pr-row-head">
               <input className="fx-pp-h" value={s.h} maxLength="120" placeholder={`Например: ${i + 1}. Контакты оператора`} aria-label={`Заголовок пункта ${i + 1}`} onChange={(e) => setRow(i, { h: e.target.value })} />
               <span className="pr-ops">
-                <button className="btn small" type="button" aria-label="Пункт выше" title="Поднять пункт" disabled={i === 0} onClick={() => moveRow(i, -1)}>↑</button>
-                <button className="btn small" type="button" aria-label="Пункт ниже" title="Опустить пункт" disabled={i === rows.length - 1} onClick={() => moveRow(i, 1)}>↓</button>
                 <button className="btn-icon small danger" type="button" title="Удалить пункт" aria-label={`Удалить пункт ${i + 1}`} onClick={() => removeRow(i)}>{trashIcon()}</button>
               </span>
             </div>
@@ -114,9 +112,9 @@ export default function PrivacyCard({ privacy, onSaved }) {
           </div>
         ))}
       </div>
-      <button className="add-window" type="button" onClick={addRow}>+ Добавить пункт</button>
+      <button className="add-window" type="button" onClick={addRow}>+ Добавить новый пункт</button>
       <div className="detail-actions">
-        <button className="btn primary" type="submit">Сохранить политику</button>
+        <button className="btn primary" type="submit">Сохранить</button>
         <button className="btn" type="button" disabled={!dirty} title="Отменить правки: вернуть сохранённую политику" onClick={reset}>Отменить изменения</button>
       </div>
     </form>

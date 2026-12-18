@@ -375,6 +375,36 @@
   }
 }
 
+/* совсем узкий плеер (вертикальное видео на телефоне или в низком окне): кнопки плотнее, время в последнюю очередь убирается */
+@container (max-width: 270px) {
+  .vp-bar {
+    padding-inline: 6px;
+  }
+
+  .vp-row {
+    gap: 0;
+  }
+
+  .vp-btn {
+    width: 32px;
+    height: 32px;
+  }
+
+  .vp-time {
+    min-width: 0;
+    margin-left: 2px;
+    overflow: hidden;
+    font-size: .72rem;
+  }
+}
+
+@container (max-width: 200px) {
+  .vp-time {
+    visibility: hidden;
+    width: 0;
+  }
+}
+
 .vp:fullscreen .vp-bar {
   padding: 40px 24px 16px;
 }

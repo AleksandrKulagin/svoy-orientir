@@ -2,7 +2,7 @@
 export const TABS = [
   { id: 'apps', label: 'Заявки' },
   { id: 'content', label: 'Основной контент' },
-  { id: 'privacy', label: 'Политика' },
+  { id: 'privacy', label: 'Политика обработки персональных данных' },
 ]
 
 // вкладка по адресу страницы (#content, #privacy); всё остальное — «Заявки»

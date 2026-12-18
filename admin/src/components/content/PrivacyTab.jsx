@@ -27,7 +27,7 @@ export default function PrivacyTab({ visible }) {
   if (!visible || !privacy) return null
   return (
     <>
-      <p className="content-lead muted">Политика обработки персональных данных — отдельная страница сайта (/privacy), на неё ведёт ссылка из формы записи и из подвала. Текст стартовый: перед запуском сайта проверьте его и приведите в соответствие с тем, что делает ваш сайт.</p>
+      <p className="content-lead muted">Политика обработки персональных данных — отдельная страница сайта (/privacy), на неё ведёт ссылка из формы записи и из подвала.</p>
       <PrivacyCard key={`privacy-${revision}`} privacy={privacy} onSaved={load} />
     </>
   )

@@ -8,6 +8,7 @@ import { api } from '../../api.js'
 import { useToast } from '../../toast.jsx'
 import { trashIcon } from '../icons.jsx'
 import BlockMenu from './BlockMenu.jsx'
+import HistoryField from '../HistoryField.jsx'
 
 // textarea с автовысотой: высота подстраивается под содержимое — без лишних пустых строк
 // и без прокрутки внутри поля
@@ -30,6 +31,10 @@ function AutoTextarea(props) {
   )
 }
 
+// постоянный ключ строки: иначе после удаления термина история правок досталась бы соседнему
+let rowSeq = 0
+const newRow = (t = { term: '', text: '' }) => ({ ...t, id: ++rowSeq })
+
 export default function GlossaryEditor({ letters, terms, onSaved }) {
   const toast = useToast()
   const [openLetter, setOpenLetter] = useState(null)
@@ -42,8 +47,8 @@ export default function GlossaryEditor({ letters, terms, onSaved }) {
     if (openLetter === letter) { setOpenLetter(null); return }
     setOpenLetter(letter)
     setError('')
-    const list = (terms[letter] || []).map((t) => ({ ...t }))
-    if (!list.length) list.push({ term: '', text: '' })
+    const list = (terms[letter] || []).map(newRow)
+    if (!list.length) list.push(newRow())
     savedJson.current = JSON.stringify(list)
     setDirty(false)
     setRows(list)
@@ -51,10 +56,10 @@ export default function GlossaryEditor({ letters, terms, onSaved }) {
   const close = () => { setOpenLetter(null); setRows([]); setError('') }
 
   const setRow = (i, patch) => setRows((rs) => rs.map((r, k) => (k === i ? { ...r, ...patch } : r)))
-  const addRow = () => setRows((rs) => [...rs, { term: '', text: '' }])
+  const addRow = () => setRows((rs) => [...rs, newRow()])
   const removeRow = (i) => setRows((rs) => {
     const next = rs.filter((_, k) => k !== i)
-    return next.length ? next : [{ term: '', text: '' }] // последнюю строку не убираем
+    return next.length ? next : [newRow()] // последнюю строку не убираем
   })
 
   // «Отменить изменения» активна, пока наполнение отличается от сохранённого
@@ -120,9 +125,11 @@ export default function GlossaryEditor({ letters, terms, onSaved }) {
           {error && <p className="error" role="alert">{error}</p>}
           <div className="gl-rows">
             {rows.map((t, i) => (
-              <div key={i} className="gl-row">
+              <div key={t.id} className="gl-row">
                 <input value={t.term} maxLength="120" placeholder="Термин" aria-label="Термин" onChange={(e) => setRow(i, { term: e.target.value })} />
-                <AutoTextarea maxLength="2000" placeholder="Определение — покажется в окне буквы на сайте" aria-label="Определение термина" value={t.text} onChange={(e) => setRow(i, { text: e.target.value })} />
+                <HistoryField value={t.text} onValue={(text) => setRow(i, { text })}>
+                  <AutoTextarea maxLength="2000" placeholder="Определение — покажется в окне буквы на сайте" aria-label="Определение термина" value={t.text} onChange={(e) => setRow(i, { text: e.target.value })} />
+                </HistoryField>
                 <button className="btn-icon small danger" type="button" title="Удалить термин" aria-label={`Удалить термин «${t.term || i + 1}»`} onClick={() => removeRow(i)}>{trashIcon()}</button>
               </div>
             ))}

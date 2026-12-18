@@ -138,8 +138,8 @@ export default function WindowCard({ section, presetPage, pages, palette, sectio
           </span>
         )}
         {isAdd
-          ? <h2>Новое окно-раздел</h2>
-          : <h2>{section.title}<span className="cc-key">{`#${section.key}${section.builtin ? ' · зашитое' : ' · добавлено в панели'}`}</span></h2>}
+          ? <h2>Новая папка</h2>
+          : <h2 className="f-site">{section.title}<span className="cc-key">{`#${section.key}${section.builtin ? ' · зашитое' : ' · добавлено в панели'}`}</span></h2>}
         <span className="spacer" />
         {!isAdd && <BlockMenu blockKey={`window:${section.key}`} label={`окна «${section.title}»`} onSaved={onSaved} />}
       </div>
@@ -160,7 +160,7 @@ export default function WindowCard({ section, presetPage, pages, palette, sectio
         <p className="hint muted">Окно показывает ролики из блока «Видео» под этой карточкой — текст здесь не используется. В карточке окна меняются только название и цвет.</p>
       ) : (
         <div className="field">
-          <span className="field-label">{isMicro ? 'Диагностические блоки — задания и карточки' : 'Текст — каждая строка станет абзацем на сайте'}</span>
+          <h3 className="field-label">{isMicro ? 'Диагностические блоки — задания и карточки' : 'Текст — каждая строка станет абзацем на сайте'}</h3>
           <RichEditor ref={textRef} lists fx="window" value={initial.text} rows={5} placeholder={isMicro ? 'Название пробы — «1. …», затем строки «Исходное положение: …», «Действие: …», «Отметьте: …».' : 'Каждая строка — отдельный абзац на сайте. Пустая строка пропускается.'} ariaLabel="Текст окна" onInput={isAdd ? undefined : () => setTick((t) => t + 1)} />
         </div>
       )}

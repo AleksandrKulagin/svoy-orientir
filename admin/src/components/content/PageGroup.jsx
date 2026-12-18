@@ -17,8 +17,32 @@ import { startGhostDrag } from './dragGhost.js'
 import { readCollapsed, writeCollapsed } from './collapsed.js'
 
 // подсказки к разделам, у которых есть особенности
+const HANDY_HINT = 'Заголовок «Подручный» на странице нарисован картинкой — переименование меняет пункт меню, а не сам заголовок.'
+
+// значок «?» в поле названия: подсказка открывается наведением мыши, нажатием или с клавиатуры
+function HelpMark({ text }) {
+  const [hover, setHover] = useState(false)
+  const [pinned, setPinned] = useState(false)
+  const close = () => { setHover(false); setPinned(false) }
+  const open = hover || pinned
+  return (
+    <span className="pg-help" onPointerEnter={(e) => { if (e.pointerType === 'mouse') setHover(true) }} onPointerLeave={() => setHover(false)}>
+      <button
+        type="button"
+        className="pg-help-btn"
+        aria-label="Подсказка о заголовке раздела"
+        aria-describedby="pg-help-text"
+        aria-expanded={open}
+        onClick={(e) => { e.currentTarget.focus(); setPinned((v) => !v) }}
+        onBlur={close}
+        onKeyDown={(e) => { if (e.key === 'Escape') close() }}
+      >?</button>
+      <span className="pg-help-pop" role="tooltip" id="pg-help-text" hidden={!open}>{text}</span>
+    </span>
+  )
+}
+
 const PAGE_NOTES = {
-  handy: 'Заголовок «Подручный» на странице нарисован картинкой — переименование меняет пункт меню, а не сам заголовок.',
   glossary: 'Ниже — весь алфавит сайта: наполните термины по каждой букве. Термины покажутся в окнах букв на сайте.',
   tariffs: 'Ниже — текст и карточки тарифов. Окна-разделы, если добавить, встанут под карточками.',
 }
@@ -123,7 +147,7 @@ export default function PageGroup({ page, pages, palette, sections, content, del
 
   // в глоссарии новые блоки не добавляют: там термины по буквам
   const canAddWindows = !deleted && page.key !== 'glossary'
-  const addLabel = page.key === 'tariffs' ? '+ Добавить новый блок' : '+ Добавить'
+  const addLabel = page.key === 'tariffs' ? '+ Добавить новый блок' : '+ Добавить папку'
 
   // ── шапка группы ──
   const head = (
@@ -199,17 +223,20 @@ export default function PageGroup({ page, pages, palette, sections, content, del
 
   const renameRow = (
     <div className="pg-rename">
-      <input
-        name="title"
-        maxLength="120"
-        defaultValue={page.title}
-        aria-label="Название раздела"
-        autoFocus
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') { e.preventDefault(); rename(e.currentTarget.value.trim()) }
-          if (e.key === 'Escape') setRenaming(false)
-        }}
-      />
+      <div className={`pg-field${page.key === 'handy' ? ' has-help' : ''}`}>
+        <input
+          name="title"
+          maxLength="120"
+          defaultValue={page.title}
+          aria-label="Название раздела"
+          autoFocus
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') { e.preventDefault(); rename(e.currentTarget.value.trim()) }
+            if (e.key === 'Escape') setRenaming(false)
+          }}
+        />
+        {page.key === 'handy' && <HelpMark text={HANDY_HINT} />}
+      </div>
       <button className="btn small primary" type="button" onClick={(e) => rename(e.currentTarget.closest('.pg-rename').querySelector('input').value.trim())}>Сохранить</button>
       <button className="btn small" type="button" onClick={() => setRenaming(false)}>Отмена</button>
     </div>

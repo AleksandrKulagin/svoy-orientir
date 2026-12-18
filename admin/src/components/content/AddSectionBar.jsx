@@ -31,7 +31,7 @@ export default function AddSectionBar({ palette, onSaved }) {
 
   return (
     <div className="add-section-bar">
-      {!open && <button className="add-window add-section" type="button" onClick={() => setOpen(true)}>+ Добавить раздел</button>}
+      {!open && <button className="add-window add-section" type="button" onClick={() => setOpen(true)}>+ Добавить новый раздел</button>}
       {open && (
         <form className="card add-section-form" onSubmit={create}>
           <h2>Новый раздел</h2>

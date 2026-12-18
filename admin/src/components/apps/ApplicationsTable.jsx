@@ -57,5 +57,5 @@ export default function ApplicationsTable({ items, filtered, tariffs, statuses, 
 // чип тарифа, покрашенный в цвет тарифа из панели (hex приходит в сессии)
 function TariffChip({ item, tariffs }) {
   const t = tariffs.find((x) => (item.tariff?.key && x.key === item.tariff.key) || (item.tariff?.title && x.title === item.tariff.title))
-  return <span className="tariff-chip" style={t?.hex ? { '--tc': t.hex } : undefined}>{item.tariff?.title || '—'}</span>
+  return <span className="tariff-chip f-site" style={t?.hex ? { '--tc': t.hex } : undefined}>{item.tariff?.title || '—'}</span>
 }

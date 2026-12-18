@@ -8,7 +8,7 @@ export default function TopBar({ user, onLogout }) {
       </div>
       <nav className="top-nav">
         <a className="link" href="/" target="_blank" rel="noopener"><span className="long">Открыть сайт</span><span className="short">На сайт</span></a>
-        <span className="muted">{user}</span>
+        <span className="muted" id="whoami">{user}</span>
         <button className="btn" type="button" onClick={onLogout}>Выйти</button>
       </nav>
     </header>

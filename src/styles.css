@@ -1544,7 +1544,11 @@ h2 {
 
 /* форма плеера = форма кадра (--r = ширина/высота): и горизонтальное, и вертикальное видео видно целиком, не выше 56% высоты экрана */
 .player {
-  width: min(100%, calc(56dvh * var(--r, 1.7778)));
+  /* не уже 240px, чтобы вертикальному видео хватило места под кнопки (иначе на телефоне боком они обрезались) */
+  width: min(100%, max(240px, calc(56dvh * var(--r, 1.7778))));
+  max-height: max(56dvh, 260px);
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  min-height: 0;
   margin: 0 auto;
   aspect-ratio: var(--r, 1.7778);
   overflow: hidden;
@@ -1705,7 +1709,8 @@ h2 {
   }
 
   .vv-stage>.player {
-    width: min(100%, calc(100cqh * var(--r, 1.7778)));
+    width: min(100%, max(240px, calc(100cqh * var(--r, 1.7778))));
+    max-height: 100cqh;
     margin: 0;
   }
 
@@ -4364,11 +4369,11 @@ ol.rl {
   inset: 0;
   display: grid;
   place-items: center;
-  border: 2px solid rgba(255, 255, 255, .28);
+  border: 2px solid rgba(110, 110, 110, 0.28);
   border-radius: 12px;
-  background: linear-gradient(135deg, var(--diag-red) 0%, var(--diag-green) 100%);
+  background: linear-gradient(-35deg, #fff 0%, #ababab 100%);
   box-shadow: 0 5px 12px -8px rgba(38, 70, 65, .45);
-  color: var(--diag-cream);
+  color: var(--ink);
   font: 700 1.1rem/1 var(--font-accent);
   text-shadow: 0 1px 2px rgba(0, 0, 0, .22);
   transform-origin: 50% 70%;

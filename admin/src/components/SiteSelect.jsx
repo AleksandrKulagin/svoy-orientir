@@ -52,7 +52,7 @@ export default function SiteSelect({ options, value, onChange, ariaLabel = '', c
     <span ref={rootRef} className={`site-select${className ? ` ${className}` : ''}${isOpen ? ' is-open' : ''}`}>
       <button ref={btnRef} className="ss-btn" type="button" aria-haspopup="listbox" aria-expanded={isOpen} aria-label={ariaLabel} onClick={() => (isOpen ? close() : open())} onKeyDown={(e) => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); open() } }}>
         {current?.swatch ? <span className="ss-swatch" style={{ background: current.swatch }} /> : <span className="ss-swatch" hidden />}
-        <span className="ss-label">{current ? current.label : ''}</span>
+        <span className={`ss-label ${current?.className || ''}`}>{current ? current.label : ''}</span>
         {chevronIcon()}
       </button>
       <ul className="ss-pop" role="listbox" hidden={!isOpen} onKeyDown={onPopKey}>
@@ -60,7 +60,7 @@ export default function SiteSelect({ options, value, onChange, ariaLabel = '', c
           <li key={o.value} role="option" aria-selected={String(o.value === val)}>
             <button className={`ss-opt${o.value === val ? ' is-picked' : ''}`} type="button" onClick={() => pick(o.value)}>
               {o.swatch ? <span className="ss-swatch" style={{ background: o.swatch }} /> : null}
-              <span className="ss-label">{o.label}</span>
+              <span className={`ss-label ${o.className || ''}`}>{o.label}</span>
             </button>
           </li>
         ))}

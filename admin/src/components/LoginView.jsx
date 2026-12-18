@@ -49,7 +49,7 @@ export default function LoginView({ message, onLogin }) {
         </a>
 
         <form className="card login-card" autoComplete="on" onSubmit={submit}>
-          <span className="eyebrow">«Свой ориентир»</span>
+          <span className="eyebrow">Сезонный трек «Свой ориентир»</span>
           <h1>Панель администратора</h1>
           <label>Логин
             <input ref={userRef} name="user" autoComplete="username" autoCapitalize="none" spellCheck="false" required autoFocus />

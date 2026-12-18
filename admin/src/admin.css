@@ -419,9 +419,7 @@ textarea {
   outline-offset: 1px;
 }
 
-.rte-area:empty::before,
-.rte-area[data-placeholder]:has(> div:only-child:empty)::before,
-.rte-area[data-placeholder]:has(> div:only-child > br:only-child)::before {
+.rte-area.is-empty::before {
   content: attr(data-placeholder);
   color: var(--muted);
   pointer-events: none;
@@ -613,6 +611,11 @@ label>textarea,
 /* поле с редактором — не <label>: иначе наведение на любой текст внутри «нажимало» бы первую кнопку редактора («Ж») */
 .field-label {
   display: block;
+}
+
+.field>h3 {
+  margin: 0;
+  color: var(--ink);
 }
 
 .error {
@@ -858,7 +861,7 @@ label>textarea,
 .page {
   max-width: 1200px;
   margin: 0 auto;
-  padding: 22px 24px 40px;
+  padding: 22px 0px 40px;
   display: grid;
   gap: 18px;
 }
@@ -881,6 +884,7 @@ label>textarea,
   padding: 14px 16px;
   display: grid;
   gap: 2px;
+  align-content: start;
 }
 
 .stat:hover {
@@ -1144,6 +1148,7 @@ td.note {
   margin: 0;
   font-size: 14px;
   line-height: 1.5;
+  font-weight: 700;
 }
 
 /* обёртка списка разделов: между собой разделяются так же, как вся вкладка */
@@ -1230,6 +1235,7 @@ td.note {
 /* строка переименования — та же шапка (цвет var(--card) и скругление сверху): блок остаётся скруглённым, заголовок того же цвета */
 .pg-rename {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   padding: 13px 16px;
   background: var(--card);
@@ -1237,10 +1243,80 @@ td.note {
   border-radius: calc(var(--radius) - 1px);
 }
 
+.pg-field {
+  position: relative;
+  display: flex;
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
 .pg-rename input {
   flex: 1;
   min-width: 0;
   border-radius: calc(var(--radius) - 1px);
+}
+
+.pg-field.has-help input {
+  padding-right: 46px;
+}
+
+.pg-help {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 6px;
+  display: flex;
+  align-items: center;
+}
+
+/* кнопка как остальные круглые в панели, подсказка как её всплывающие меню */
+.pg-help-btn {
+  font: inherit;
+  font-weight: 700;
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--mint-ink);
+  cursor: pointer;
+  transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+}
+
+.pg-help-btn:hover,
+.pg-help-btn[aria-expanded="true"] {
+  background: var(--mint);
+  border-color: var(--brand);
+}
+
+.pg-help-pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: -6px;
+  z-index: 60;
+  width: max-content;
+  max-width: min(320px, calc(100vw - 80px));
+  padding: 10px 14px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 14px 40px #1c2a2722;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+/* невидимый мостик между значком и подсказкой, чтобы она не гасла, пока к ней ведут мышь */
+.pg-help-pop::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  height: 12px;
 }
 
 .pg-confirm {
@@ -1301,7 +1377,6 @@ td.note {
 .pg-deleted-title {
   margin: 12px 0 -12px;
   font-size: 18px;
-  color: var(--muted);
 }
 
 .content-card {
@@ -1326,7 +1401,7 @@ td.note {
 
 .cc-head h2 {
   font-size: 18px;
-  color: var(--brand-dark);
+  color: var(--ink);
   display: flex;
   align-items: baseline;
   gap: 10px;
@@ -2140,12 +2215,16 @@ dialog::backdrop {
   min-width: 0;
 }
 
-/* рамка как у плеера на сайте: подстраивается под пропорции кадра (--r), но не выше ~340px */
+/* рамка подстраивается под пропорции кадра (--r), но не выше 340px и не уже, чем нужно панели управления:
+   у вертикального видео по бокам остаются чёрные поля, а все кнопки и ползунок громкости помещаются */
 .vid-player {
+  --f: max(var(--r, 1.7778), 1.18);
   display: grid;
-  width: min(100%, calc(340px * var(--r, 1.7778)));
+  width: min(100%, calc(340px * var(--f)));
   margin-inline: auto;
-  aspect-ratio: var(--r, 1.7778);
+  aspect-ratio: var(--f);
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  min-height: 0;
   border-radius: 14px;
   overflow: hidden;
   background: #000;
@@ -2637,7 +2716,9 @@ html.is-filedrag .imgdrop:not(.is-busy):not(.is-done) .imgdrop-zone {
     justify-self: start;
   }
 
-  .gl-row .btn-icon { justify-self: start; }
+  .gl-row .btn-icon {
+    justify-self: start;
+  }
 
   .pr-row-head {
     flex-wrap: wrap;
@@ -2791,4 +2872,83 @@ html.is-filedrag .imgdrop:not(.is-busy):not(.is-done) .imgdrop-zone {
   .stat {
     transition: background .15s, border-color .15s, box-shadow .15s;
   }
+}
+
+/* на узком экране рамка плеера выше, чтобы вертикальный ролик не был мелким */
+@media (max-width: 720px) {
+  .vid-player {
+    --f: max(var(--r, 1.7778), .8);
+  }
+}
+
+/* ───── «Отменить» / «Вернуть» ───── */
+.hf {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+
+.hf>input,
+.hf>textarea {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+label .hf>input,
+label .hf>textarea {
+  color: var(--ink);
+  font-size: 16px;
+}
+
+.hf-btns {
+  display: flex;
+  gap: 4px;
+  padding-top: 4px;
+}
+
+.hf-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--mint-ink);
+  cursor: pointer;
+  transition: background-color .15s ease, border-color .15s ease;
+}
+
+.hf-btn:hover:enabled {
+  background: var(--mint);
+  border-color: var(--brand);
+}
+
+.hf-btn:disabled,
+.rte-btn:disabled {
+  opacity: .4;
+  cursor: default;
+  filter: none;
+}
+
+/* шрифты как на сайте: названия окон и тарифов — акцентные; служебные поля не берут системный шрифт */
+.f-site {
+  font-family: var(--font-accent);
+}
+
+.f-site .cc-key {
+  font-family: var(--font-main);
+}
+
+button,
+input,
+select,
+textarea,
+code,
+kbd,
+pre {
+  font-family: inherit;
 }

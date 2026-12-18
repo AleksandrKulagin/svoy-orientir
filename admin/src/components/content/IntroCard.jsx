@@ -16,12 +16,12 @@ import promo1Default from '../../../../src/assets/promo-1.webp'
 import promo2Default from '../../../../src/assets/promo-2.webp'
 
 // поле intro ↔ имя картинки в хранилище панели. Какая картинка где показывается — как в Hero.jsx и Promo.jsx:
-// «poster» — основная афиша, «posterWide» — афиша для телефонов (она горизонтальная)
+// «poster» — основной постер, «posterWide» — постер для телефонов (горизонтальный)
 const IMAGES = [
-  { field: 'poster', media: 'poster', def: posterDefault, label: 'Афиша — большой экран', hint: 'Над вступлением на широких экранах (шире 760 px).', size: 'Лучше вертикальная, около 700×1000 px.' },
-  { field: 'posterWide', media: 'poster-wide', def: posterWideDefault, label: 'Афиша — телефоны', hint: 'Вместо основной афиши на узких экранах (до 760 px).', size: 'Лучше горизонтальная, около 900×630 px.' },
-  { field: 'promo1', media: 'promo-1', def: promo1Default, label: 'Фото рядом с текстом — первое', hint: 'Показывается сначала; переключатель на сайте меняет его на второе.', size: 'Около 900×600 px.' },
-  { field: 'promo2', media: 'promo-2', def: promo2Default, label: 'Фото рядом с текстом — второе', hint: 'Показывается после переключателя на сайте.', size: 'Около 900×600 px.' },
+  { field: 'poster', media: 'poster', def: posterDefault, label: 'Постер — большой экран', hint: 'На широких экранах (шире 760 px).', size: 'Лучше вертикальная, около 700×1000 px.' },
+  { field: 'posterWide', media: 'poster-wide', def: posterWideDefault, label: 'Постер — телефоны', hint: 'На узких экранах (до 760 px).', size: 'Лучше горизонтальная, около 900×630 px.' },
+  { field: 'promo1', media: 'promo-1', def: promo1Default, label: 'Фото ДО', hint: 'Показывается сначала; переключатель на сайте меняет его на второе.', size: 'Около 900×600 px.' },
+  { field: 'promo2', media: 'promo-2', def: promo2Default, label: 'Фото ПОСЛЕ', hint: 'Показывается после нажатия переключателя на сайте.', size: 'Около 900×600 px.' },
 ]
 
 export default function IntroCard({ intro, onSaved }) {
@@ -106,24 +106,24 @@ export default function IntroCard({ intro, onSaved }) {
         <span className="spacer" />
         <BlockMenu blockKey="intro" label="приветственного блока" onSaved={onSaved} />
       </div>
-      <p className="hint muted">Это первый экран страницы: афиша с вступлением под ней, фотографии с текстом рядом и плашка «Материалы сезона». Выделите часть строки и примените жирный, курсив, шрифт или цвет кнопками над полем.</p>
+      <p className="hint muted">Это первый экран страницы: вступительный текст и постер. Текст можно редактировать, делать его жирным, курсивом, менять шрифт и цвет.</p>
       <div className="field">
-        <span className="field-label">Вступление под афишей</span>
+        <h3 className="field-label">Вступление</h3>
         <RichEditor ref={heroRef} value={initialHero} rows={9} fx="intro" placeholder="Каждая строка — абзац." ariaLabel="Вступление под афишей" leadStars onInput={track} />
       </div>
       <div className="in-grid">
         <div className="field">
-          <span className="field-label">Текст рядом с фотографиями</span>
-          <RichEditor ref={promoRef} value={initialPromo} rows={3} fx="promo" ariaLabel="Текст рядом с фотографиями" leadStars onInput={track} />
+          <h3 className="field-label">Текст в блоке с подручным</h3>
+          <RichEditor ref={sandRef} fx="sand" value={initialSand} rows={3} placeholder={'ИНФОРМАЦИЯ О РАЗДЕЛАХ'} ariaLabel="Плашка «Материалы сезона»" onInput={track} />
         </div>
         <div className="field">
-          <span className="field-label">Плашка «Материалы сезона» — каждая строка — строка плашки</span>
-          <RichEditor ref={sandRef} fx="sand" value={initialSand} rows={3} placeholder={'МАТЕРИАЛЫ СЕЗОНА ДЛЯ РОДИТЕЛЕЙ,\nСПЕЦИАЛИСТОВ И ПОДРУЧНЫЙ'} ariaLabel="Плашка «Материалы сезона»" onInput={track} />
+          <h3 className="field-label">Текст в блоке с переключателем "Развить потенциал"</h3>
+          <RichEditor ref={promoRef} value={initialPromo} rows={3} fx="promo" ariaLabel="Текст рядом с фотографиями" leadStars onInput={track} />
         </div>
       </div>
 
       <div className="field">
-        <span className="field-label">Картинки — перетащите файл на карточку или выберите его кнопкой; они сохраняются сразу</span>
+        <h3 className="field-label">Изображения</h3>
         <div className="imgdrop-grid">
           {IMAGES.map((im) => {
             const custom = images[im.field]
