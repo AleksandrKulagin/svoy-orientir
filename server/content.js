@@ -183,14 +183,19 @@ const control = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g
 const oneLine = (s) => s.normalize('NFC').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim()
 
 // ───────── разметка текста из редактора панели ─────────
-// В текстовых полях панель хранит разметку мини-редактора: <b>, <i> и <span class="…">
-// с классом шрифта (ff-*) или цвета текста (tc-*). Эти же теги разрешены при сохранении:
-// любой другой «похожий на тег» фрагмент вырезается целиком, остальной текст остаётся как есть —
-// исполнить чужой HTML на сайте нельзя, а «<» в обычном тексте («5 < 10») не теряется.
-const RICH_SPAN = /^<span class="(?:ff-main|ff-accent|tc-ink|tc-mint|tc-green|tc-cactus|tc-red|tc-tiger)">$/
+// В текстовых полях панель хранит разметку мини-редактора: <b>, <i>, <span class="…">
+// с классом шрифта (ff-*), цвета текста (tc-*) или выравнивания абзаца (al-* — обёртка
+// всей строки: левый/центр/правый/по ширине; al-left панель не сохраняет — левый край
+// и так вид по умолчанию на сайте), и <br> — мягкий перенос строки внутри абзаца
+// (Shift+Enter в редакторе; на сайте он остаётся тем же переносом, а не новым абзацем).
+// Эти же теги разрешены при сохранении: любой другой «похожий на тег» фрагмент вырезается целиком,
+// остальной текст остаётся как есть — исполнить чужой HTML на сайте нельзя, а «<» в обычном тексте
+// («5 < 10») не теряется.
+const RICH_SPAN = /^<span class="(?:ff-main|ff-accent|tc-ink|tc-mint|tc-green|tc-cactus|tc-red|tc-tiger|al-left|al-center|al-right|al-justify)">$/
 const TAG_LIKE = /<\/?[a-zA-Z][^<>]{0,300}>/g
+const RICH_BR = /^<br\s*\/?>$/
 function cleanRich(s) {
-  return String(s ?? '').replace(TAG_LIKE, (m) => (m === '<b>' || m === '</b>' || m === '<i>' || m === '</i>' || m === '<strong>' || m === '</strong>' || m === '<em>' || m === '</em>' || m === '<span>' || m === '</span>' || RICH_SPAN.test(m) ? m : ''))
+  return String(s ?? '').replace(TAG_LIKE, (m) => (m === '<b>' || m === '</b>' || m === '<i>' || m === '</i>' || m === '<strong>' || m === '</strong>' || m === '<em>' || m === '</em>' || m === '<span>' || m === '</span>' || RICH_BR.test(m) || RICH_SPAN.test(m) ? m : ''))
 }
 const cleanRichAll = (arr) => (Array.isArray(arr) ? arr.map(cleanRich) : arr)
 
@@ -235,10 +240,11 @@ export function scanStaticVideos(folder) {
 }
 
 // Текст разбивается на абзацы: каждая строка — абзац (в панели так и печатается).
+// Строка из одних <br> — пустая строка: на сайте она показывалась бы пустым абзацем.
 const toParagraphs = (value, { max = PARA_MAX, count = PARA_COUNT_MAX, allowEmpty = false } = {}) => {
   if (typeof value !== 'string') return null
   const paras = value.normalize('NFC').replace(/\r\n?/g, '\n').replace(control, '')
-    .split('\n').map((p) => p.trim()).filter(Boolean)
+    .split('\n').map((p) => p.trim()).filter((p) => p && !RICH_BR.test(p))
   if (!paras.length && !allowEmpty) return null
   if (paras.length > count) return null
   if (paras.some((p) => p.length > max)) return null
@@ -836,7 +842,7 @@ export function createContentStore(dir, { log = (level, msg) => console[level ==
       // плашка «Материалы сезона» рядом с вступлением: 1–3 короткие строки
       const paras = toParagraphs(body.sand, { max: 120, count: 3, allowEmpty: true })
       if (paras === null) errors.sand = 'Плашка — до 3 строк по 120 символов (каждая строка — строка плашки)'
-      else out.sand = paras
+      else out.sand = cleanRichAll(paras) // на сайте плашка показывается простым текстом — разметку не храним
     }
     for (const field of INTRO_MEDIA) {
       if (body[field] === undefined) continue

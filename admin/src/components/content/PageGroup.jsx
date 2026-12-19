@@ -209,6 +209,7 @@ export default function PageGroup({ page, pages, palette, sections, content, del
           <button className="btn small pg-rename-btn" type="button" onClick={() => { setRenaming(false); setRenameValue(page.title) }}>Отмена</button>
           {/* поле и кнопки — слева, рядом друг с другом; остальное место — до правого края:
               кнопки не появляются на месте глаза/карандаша и не «мерцают» под курсором */}
+          <span className="spacer" />
         </>
       )}
       {!renaming && <span className="pg-key">{page.custom ? `#${page.key} · свой` : `#${page.key}`}</span>}

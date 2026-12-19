@@ -151,15 +151,6 @@ export default function GlossaryEditor({ letters, terms, onSaved }) {
           <form className="gl-add" onSubmit={addTerm}>
             <div className="gl-add-head">
               <h3>Новый термин</h3>
-              <button
-                className="pg-ico gl-close"
-                type="button"
-                title="Закрыть"
-                aria-label="Закрыть добавление термина"
-                onClick={cancelAdd}
-              >
-                <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
-              </button>
             </div>
             {addError && <p className="error" role="alert">{addError}</p>}
             <div className="gl-add-grid">
@@ -198,6 +189,7 @@ export default function GlossaryEditor({ letters, terms, onSaved }) {
         <div className="gl-editor">
           <div className="cc-head">
             <h3>Термины на букву «{openLetter}»</h3>
+            <span className="spacer" />
             <BlockMenu blockKey={`terms:${openLetter}`} label={`буквы «${openLetter}»`} onSaved={onSaved} />
             <button
               className="pg-ico gl-close"

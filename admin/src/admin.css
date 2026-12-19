@@ -129,6 +129,7 @@ h2 {
 .btn.danger {
   background: #fbe9e9;
   color: var(--danger);
+  margin-left: auto;
 }
 
 /* иконка-кнопка (корзина и другие): такая же таблетка, только уже */
@@ -328,10 +329,20 @@ textarea {
   min-width: 0;
 }
 
-/* ───── Мини-редактор текста ───── */
+/* ───── Редактор текста: панель инструментов и поле — единое целое ─────
+   Общая рамка и подложка охватывают обе части: сверху панель инструментов на своей подложке,
+   ниже поле ввода; между ними общая граница. Фокус в поле подсвечивает всё целое. */
 .rte {
   display: grid;
-  gap: 8px;
+  gap: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+}
+
+.rte:focus-within {
+  outline: 3px solid color-mix(in srgb, var(--focus) 45%, transparent);
+  outline-offset: 1px;
 }
 
 /* все инструменты — в один ряд: кнопки компактные, перенос запрещён */
@@ -342,6 +353,11 @@ textarea {
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
+  padding: 7px 8px;
+  border-bottom: 1px solid var(--line);
+  border-radius: 11px 11px 0 0;
+  background: #f8f4ec;
+  /* подложка панели инструментов — как тело раздела */
 }
 
 .rte-btn {
@@ -365,8 +381,27 @@ textarea {
   filter: brightness(1.12);
 }
 
-.rte-list svg {
+/* иконки кнопок выравнивания — как раньше у списков: строго по сетке */
+.rte-align svg {
   display: block;
+}
+
+/* выравнивание строк в поле — тем же способом, что на сайте: класс al-… на строке-блоке
+   (левый край — вид по умолчанию, класса нет) */
+.rte-area .al-left {
+  text-align: left;
+}
+
+.rte-area .al-center {
+  text-align: center;
+}
+
+.rte-area .al-right {
+  text-align: right;
+}
+
+.rte-area .al-justify {
+  text-align: justify;
 }
 
 .rte-sep {
@@ -402,17 +437,11 @@ textarea {
 .rte-area {
   font: inherit;
   color: var(--ink);
-  padding: 9px 12px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: #fff;
+  padding: 10px 12px;
+  border-radius: 0 0 11px 11px;
   overflow-wrap: anywhere;
   cursor: text;
-}
-
-.rte-area:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--focus) 45%, transparent);
-  outline-offset: 1px;
+  min-height: 200px;
 }
 
 .rte-area.is-empty::before {
@@ -1175,6 +1204,9 @@ td.note {
   background: var(--card);
   border-bottom: 1px solid var(--line);
   border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0;
+  /* нижние углы шапки плавно округляются при сворачивании и возвращаются при разворачивании —
+     в такт анимации сворачивания тела (.pg-body) */
+  transition: border-radius .22s cubic-bezier(.2, .7, .3, 1), border-bottom-color .22s ease;
 }
 
 /* фон заголовка — всегда var(--card): при сворачивании и разворачивании не меняется;
@@ -1418,6 +1450,15 @@ td.note {
 
 .content-card {
   padding: 18px;
+  display: grid;
+  gap: 12px;
+}
+
+/* тело сворачиваемой карточки (окно/тариф/видео): та же сетка с теми же интервалами, что у карточки;
+   при сворачивании прячется атрибутом hidden (не размонтировкой) — набранный текст не теряется */
+.cc-body,
+.tg-body,
+.vid-body {
   display: grid;
   gap: 12px;
 }

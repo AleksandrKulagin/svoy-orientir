@@ -3,7 +3,7 @@
 import poster from '../assets/poster.webp'
 import posterWide from '../assets/poster-wide.webp'
 import kidLabel from '../assets/kid-label.webp'
-import { renderLead } from '../rich.jsx'
+import { renderLead, splitAlign } from '../rich.jsx'
 
 export default function Hero({ intro }) {
   // плашка «Материалы сезона»: строки из панели, каждая — строка плашки
@@ -18,8 +18,12 @@ export default function Hero({ intro }) {
       </div>
       <div className="side">
         <div className="intro">
-          {/* вступление правится в панели (приветственный блок); разметка — из редактора панели */}
-          {intro.hero.map((t, i) => <p key={i}>{renderLead(t, true)}</p>)}
+          {/* вступление правится в панели (приветственный блок); разметка — из редактора панели,
+              выравнивание строки — обёрткой al-… всей строки */}
+          {intro.hero.map((t, i) => {
+            const [a, text] = splitAlign(t)
+            return <p key={i} style={a ? { textAlign: a } : undefined}>{renderLead(text, true)}</p>
+          })}
         </div>
         <div className="sand">
           <img className="kid-label" src={kidLabel} alt="" loading="lazy" decoding="async" />

@@ -174,7 +174,8 @@ export default function VideoCard({ video, onUpdated, onDeleted, keyMove, dragSt
         </span>
       </div>
 
-      {!collapsed && (<>
+      {/* свёрнутое видео прячет тело атрибутом hidden (не размонтировкой): набранные название и описание не теряются */}
+      <div className="vid-body" hidden={collapsed}>
       <div className="vid-grid">
         <div className="vid-preview-box">
           <div className="vid-player" style={ratio ? { '--r': ratio } : undefined}>
@@ -251,6 +252,7 @@ export default function VideoCard({ video, onUpdated, onDeleted, keyMove, dragSt
       <div className="detail-actions">
         <button className="btn primary" type="submit" disabled={saving || !dirty}>{saving ? 'Сохраняем…' : 'Сохранить'}</button>
         <button className="btn" type="button" disabled={!dirty || saving} title="Отменить правки: вернуть сохранённые название и описание" onClick={reset}>Отменить изменения</button>
+        <span className="spacer" />
         {!confirming && (
           <button className="btn danger btn-delete" type="button" title="Удалить видео" aria-label={`Удалить видео «${video.title}»`} onClick={() => setConfirming(true)}>
             {trashIcon()}
@@ -258,7 +260,7 @@ export default function VideoCard({ video, onUpdated, onDeleted, keyMove, dragSt
           </button>
         )}
       </div>
-      </>)}
+      </div>
 
       {confirming && (
         <ConfirmDialog

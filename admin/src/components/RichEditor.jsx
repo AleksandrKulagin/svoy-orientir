@@ -1,7 +1,12 @@
-// Мини-редактор текста: жирный, курсив, шрифт, цвет и списки (точки, тире, цифры) — прямо в поле, без «**».
-// Разметка хранится компактными тегами <b>, <i> и <span class="ff-…|tc-…"> — ровно тот
-// набор, который сервер разрешает при сохранении. Списки — строки с маркером в начале («- », «— », «1. »):
-// кнопки над полем добавляют и снимают маркер у выделенных строк, а сайт собирает строки в списки.
+// Мини-редактор текста: отменить/вернуть, жирный, курсив, выравнивание строки (левый край,
+// центр, правый край, по ширине), шрифт, цвет текста и сброс оформления — прямо в поле, без «**».
+// Панель инструментов одна и та же во всех полях с этим редактором. Разметка хранится компактными
+// тегами <b>, <i> и <span class="ff-…|tc-…">, а выравнивание строки — обёрткой
+// <span class="al-…"> всей строки — ровно тот набор, который сервер разрешает при сохранении.
+// Списки — строки с маркером в начале («- », «1. »): редактор продолжает маркер при вводе (Enter
+// в пункте списка), а сайт собирает строки в списки. Мягкий перенос строки (Shift+Enter) хранится
+// как <br> внутри строки и показывается на сайте тем же переносом — текст переносится между
+// панелью и сайтом без изменений, без лишних строк и абзацев.
 // Поле — contenteditable под императивным управлением (React в его содержимое не вмешивается):
 // снаружи доступны getValue() и load(text) через ref, значение читается при сохранении формы.
 import { MARKER_RE, listKind } from '../../../shared/lists.js'
@@ -22,17 +27,29 @@ export const RICH_COLORS = [
 // историческая разметка «**жирный**» из прежних текстов: при загрузке в редактор превращается в настоящее жирное
 const STARS_RE = /\*\*(.+?)\*\*/g
 
-// разрешённые теги при загрузке: всё остальное — просто текст
-const RICH_TOKEN = /(<\/?b>|<\/?strong>|<\/?i>|<\/?em>|<\/?span>|<span class="(?:ff-main|ff-accent|tc-ink|tc-mint|tc-green|tc-cactus|tc-red|tc-tiger)">)/
+// разрешённые теги при загрузке: всё остальное — просто текст. <br> — мягкий перенос строки
+// внутри абзаца (Shift+Enter): он сохраняется и показывается на сайте тем же переносом,
+// а не превращается в новый абзац
+const RICH_TOKEN = /(<\/?(?:b|strong)>|<\/?(?:i|em)>|<\/?(?:span)>|<span class="(?:ff-main|ff-accent|tc-ink|tc-mint|tc-green|tc-cactus|tc-red|tc-tiger)">|<br\s*\/?>)/
 
 // ── списки: маркер в начале строки ──
-// «- » — точки (так всегда было), «— » — тире, «1. » — цифры. Тот же набор разбирает сайт (src/rich.jsx)
-// разбор маркеров — общий с сайтом (shared/lists.js)
+// «- » — точки, «1. » — цифры. Тот же набор разбирает сайт (src/rich.jsx);
+// разбор маркеров — общий с сайтом (shared/lists.js). Кнопок списков в панели инструментов нет
+// (инструментальная панель везде одинаковая): маркер ставится вводом, а Enter в пункте продолжает
+// список. В существующих текстах маркеры «— » остаются и работают как раньше.
 const markerKind = (text) => listKind(text)?.kind || null
-const LIST_BUTTONS = [
-  { kind: 'dot', title: 'Список с точками', icon: <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><g fill="currentColor"><circle cx="3.5" cy="5" r="1.6" /><circle cx="3.5" cy="10" r="1.6" /><circle cx="3.5" cy="15" r="1.6" /></g><path d="M8 5h9M8 10h9M8 15h9" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" fill="none" /></svg> },
-  { kind: 'dash', title: 'Список с тире', icon: <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M1.8 5h3.4M1.8 10h3.4M1.8 15h3.4M8 5h9M8 10h9M8 15h9" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" fill="none" /></svg> },
-  { kind: 'num', title: 'Нумерованный список (цифры)', icon: <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><g fill="currentColor" fontSize="6.4" fontWeight="700" fontFamily="inherit"><text x="0.6" y="6.6">1</text><text x="0.6" y="11.6">2</text><text x="0.6" y="16.6">3</text></g><path d="M8 5h9M8 10h9M8 15h9" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" fill="none" /></svg> },
+
+// ── выравнивание строки: класс al-… на строке-блоке (div) поля, в поле видно сразу ──
+// Левый край — вид по умолчанию: класс не ставится и обёртка al-left не сохраняется.
+// Клик по «левому» снимает другое выравнивание; повторный клик по уже включённому — тоже
+// снимает его (переключатель, как у Ж и К).
+const ALIGN_KINDS = ['left', 'center', 'right', 'justify']
+const ALIGN_CLS = (kind) => `al-${kind}`
+const ALIGN_BUTTONS = [
+  { kind: 'left', title: 'Выравнивание по левому краю', d: 'M3 4.5h14M3 9h9M3 13.5h14M3 18h9' },
+  { kind: 'center', title: 'Выравнивание по центру', d: 'M3 4.5h14M5.5 9h9M3 13.5h14M5.5 18h9' },
+  { kind: 'right', title: 'Выравнивание по правому краю', d: 'M3 4.5h14M8 9h9M3 13.5h14M8 18h9' },
+  { kind: 'justify', title: 'Выравнивание по ширине', d: 'M3 4.5h14M3 9h14M3 13.5h14M3 18h14' },
 ]
 
 const RichEditor = forwardRef(function RichEditor({ value = '', rows = 4, placeholder = '', ariaLabel = 'Текст', leadStars = false, lists = false, fx = '', onInput }, ref) {
@@ -149,6 +166,16 @@ const RichEditor = forwardRef(function RichEditor({ value = '', rows = 4, placeh
   // после обычного клика в поле он бывает «включён» без жирного текста, и кнопка зажигалась зря.
   const [boldOn, setBoldOn] = useState(false)
   const [italicOn, setItalicOn] = useState(false)
+  // выравнивание строк с выделением (или строки с курсором): кнопка горит, когда оно общее;
+  // разные выравнивания у выделенных строк — null (не горит ни одна)
+  const [alignOn, setAlignOn] = useState(null)
+  const alignState = (r) => {
+    if (!r) return null
+    const blocks = [...area().children].filter((b) => r.intersectsNode(b))
+    if (!blocks.length) return null
+    const kinds = blocks.map((b) => ALIGN_KINDS.find((k) => b.classList.contains(ALIGN_CLS(k))) || 'left')
+    return kinds.every((k) => k === kinds[0]) ? kinds[0] : null
+  }
   // есть ли среди предков узла нужный тег (поиск не выше поля)
   const tagged = (el, stop, names) => {
     for (let e = el; e && e !== stop; e = e.parentElement) if (names.includes(e.tagName)) return true
@@ -180,10 +207,11 @@ const RichEditor = forwardRef(function RichEditor({ value = '', rows = 4, placeh
   }
   const syncBtns = () => {
     const r = currentSel()
-    if (!r) { setBoldOn(false); setItalicOn(false); return } // курсор вне поля — кнопки не выделены
+    if (!r) { setBoldOn(false); setItalicOn(false); setAlignOn(null); return } // курсор вне поля — кнопки не выделены
     const [b, i] = richState(r)
     setBoldOn(b)
     setItalicOn(i)
+    setAlignOn(alignState(r))
   }
   useEffect(() => {
     const onSel = () => syncBtns()
@@ -311,8 +339,9 @@ const RichEditor = forwardRef(function RichEditor({ value = '', rows = 4, placeh
   }
 
   // «✕ Убрать оформление»: снимает жирный и курсив, а шрифт и цвет выделенного текста СБРАСЫВАЕТ к основным
-  // (--font-main и --ink). Сброс явный — обёртками ff-main и tc-ink: в «акцентных» полях основной шрифт не
-  // является шрифтом по умолчанию, и простое снятие обёрток вернуло бы Balsamiq, а не Tilda. Без выделения — всё поле.
+  // (--font-main и --ink), выравнивание строк возвращает к левому краю. Сброс явный — обёртками ff-main
+  // и tc-ink: в «акцентных» полях основной шрифт не является шрифтом по умолчанию, и простое снятие
+  // обёрток вернуло бы Balsamiq, а не Tilda. Без выделения — всё поле.
   const clearFmt = () => {
     area().focus()
     const sel = restoreSel()
@@ -326,7 +355,33 @@ const RichEditor = forwardRef(function RichEditor({ value = '', rows = 4, placeh
       range.selectNodeContents(area())
       sel.removeAllRanges(); sel.addRange(range)
     }
+    // строки, к которым применяется сброс: пересечённые выделением (или всё поле)
+    const blocks = [...area().children].filter((b) => range.intersectsNode(b))
     try { selectWrapped(sel, wrapRange(range, ['ff-main', 'tc-ink'], { plain: true })) } catch (err) { console.error('clearFmt', err) }
+    // выравнивание этих строк — к левому краю (вид по умолчанию)
+    for (const b of blocks) for (const k of ALIGN_KINDS) b.classList.remove(ALIGN_CLS(k))
+    commit()
+  }
+
+  // выравнивание строк с выделением (или строки с курсором): класс al-… на строке-блоке.
+  // «Левый» снимает любое выравнивание — это вид по умолчанию, обёртка al-left не сохраняется;
+  // повторный клик по уже включённому выравниванию тоже снимает его (переключатель, как Ж и К)
+  const applyAlign = (kind) => {
+    area().focus()
+    const sel = restoreSel()
+    const r0 = currentSel()
+    savedRange.current = null
+    if (!r0 || !sel) return
+    markSel()
+    normalizeBlocks()
+    const r = currentSel() || r0
+    const blocks = [...area().children].filter((b) => r.intersectsNode(b))
+    if (!blocks.length) return
+    const on = kind !== 'left' && blocks.every((b) => b.classList.contains(ALIGN_CLS(kind)))
+    for (const b of blocks) {
+      for (const k of ALIGN_KINDS) b.classList.remove(ALIGN_CLS(k))
+      if (kind !== 'left' && !on) b.classList.add(ALIGN_CLS(kind))
+    }
     commit()
   }
 
@@ -376,10 +431,11 @@ const RichEditor = forwardRef(function RichEditor({ value = '', rows = 4, placeh
   // и стирает при наборе следующего символа (получалось «4.Текст»). При сохранении пробелы приводятся к обычным
   const NB = '\u00a0'
   const markerText = (kind, n = 1) => (kind === 'dot' ? `-${NB}` : kind === 'dash' ? `—${NB}` : `${n}.${NB}`)
-  // пустой строке нужна заглушка <br>, иначе она схлопнется; в строке с текстом заглушка мешает набору — убираем
+  // пустой строке нужна заглушка <br>, иначе она схлопнется; в строке с текстом мешает набору ХВОСТОВОЙ
+  // <br> — убираем только его: <br> в середине строки — это мягкий перенос (Shift+Enter), его не трогаем
   const fixFiller = (block) => {
     const hasText = block.textContent.length > 0
-    block.querySelectorAll(':scope > br').forEach((br) => { if (hasText) br.remove() })
+    block.querySelectorAll(':scope > br:last-child').forEach((br) => { if (hasText) br.remove() })
     if (!hasText && !block.querySelector('br')) block.append(document.createElement('br'))
   }
   const placeCaretAtEnd = (block) => {
@@ -387,35 +443,6 @@ const RichEditor = forwardRef(function RichEditor({ value = '', rows = 4, placeh
     r.selectNodeContents(block); r.collapse(false); sel.removeAllRanges(); sel.addRange(r)
   }
   const changed = () => commit()
-
-  // кнопка списка: у выделенных строк — поставить маркер этого вида; если все уже такие — снять
-  const applyList = (kind) => {
-    area().focus()
-    restoreSel()
-    markSel()
-    normalizeBlocks()
-    const r = currentSel()
-    savedRange.current = null
-    if (!r) return
-    const blocks = [...area().children].filter((b) => r.intersectsNode(b))
-    if (!blocks.length) return
-    const wasCollapsed = r.collapsed
-    const allSame = blocks.every((b) => markerKind(b.textContent) === kind)
-    blocks.forEach((b, i) => {
-      if (allSame) { const m = MARKER_RE.exec(b.textContent); if (m) { dropLeading(b, m[0].length); b.normalize(); fixFiller(b) } }
-      else putMarker(b, markerText(kind, i + 1))
-    })
-    renumber()
-    // курсор в одной строке — остаётся в её конце; выделение нескольких строк сохраняем, чтобы можно было сразу сменить вид списка
-    const last = blocks[blocks.length - 1]
-    if (wasCollapsed) placeCaretAtEnd(last)
-    else {
-      const sel = document.getSelection(); const rr = document.createRange()
-      rr.setStart(blocks[0], 0); rr.setEnd(last, last.childNodes.length)
-      sel.removeAllRanges(); sel.addRange(rr)
-    }
-    changed()
-  }
 
   // Enter в пункте списка: следующий пункт сразу с маркером; Enter в пустом пункте — выход из списка
   const onEnter = (e) => {
@@ -462,6 +489,7 @@ const RichEditor = forwardRef(function RichEditor({ value = '', rows = 4, placeh
       const spanOpen = /^<span class="((?:ff|tc)-[a-z]+)">$/.exec(token)
       if (token === '<b>' || token === '<strong>') { const el = document.createElement('b'); top.append(el); stack.push(el) }
       else if (token === '<i>' || token === '<em>') { const el = document.createElement('i'); top.append(el); stack.push(el) }
+      else if (/^<br\s*\/?>$/.test(token)) { top.append(document.createElement('br')) }
       else if (spanOpen) { const el = document.createElement('span'); el.className = spanOpen[1]; top.append(el); stack.push(el) }
       else if (token === '</b>' || token === '</strong>' || token === '</i>' || token === '</em>' || token === '</span>') { if (stack.length > 1) stack.pop() }
       else top.append(document.createTextNode(token.replace(/\u00a0/g, ' ')))
@@ -475,7 +503,14 @@ const RichEditor = forwardRef(function RichEditor({ value = '', rows = 4, placeh
     const lines = String(text).split('\n')
     for (const line of lines) {
       const block = document.createElement('div')
-      putLine(line, block)
+      // обёртка выравнивания всей строки → класс на строке-блоке (в поле видно сразу)
+      const m = /^<span class="al-(left|center|right|justify)">/.exec(line)
+      if (m && line.endsWith('</span>')) {
+        block.className = `al-${m[1]}`
+        putLine(line.slice(m[0].length, -'</span>'.length), block)
+      } else {
+        putLine(line, block)
+      }
       el.append(block)
     }
     if (!el.children.length) el.append(document.createElement('div'))
@@ -490,13 +525,15 @@ const RichEditor = forwardRef(function RichEditor({ value = '', rows = 4, placeh
   }
 
   // ── сборка текста из поля: блоки → строки, оформление → теги ──
+  // BR внутри строки — мягкий перенос (Shift+Enter): остаётся <br> в той же строке,
+  // и на сайте он переносит строку внутри абзаца, а не создаёт новый абзац
   const serializeInline = (node) => {
     let out = ''
     for (const child of node.childNodes) {
       if (child.nodeType === Node.TEXT_NODE) out += child.textContent.replace(/\u00a0/g, ' ')
       else if (child.nodeType === Node.ELEMENT_NODE) {
         const tag = child.tagName
-        if (tag === 'BR') out += '\n'
+        if (tag === 'BR') out += '<br>'
         else if (tag === 'B' || tag === 'STRONG') out += `<b>${serializeInline(child)}</b>`
         else if (tag === 'I' || tag === 'EM') out += `<i>${serializeInline(child)}</i>`
         else if (tag === 'SPAN' && /^(?:ff|tc)-/.test(child.className)) out += `<span class="${child.className.trim()}">${serializeInline(child)}</span>`
@@ -507,15 +544,26 @@ const RichEditor = forwardRef(function RichEditor({ value = '', rows = 4, placeh
   }
 
   const getValue = () => {
-    // блоки поля → строки; внутри строки BR тоже перевод строки; пустые строки отбрасываются (сервер так же)
-    // маркер списка, оказавшийся внутри тега («<b>- пункт</b>»), переносим перед тегами: сайт ищет его в начале строки
+    // блоки поля → строки; внутри строки <br> — мягкий перенос, он остаётся в строке;
+    // пустые строки отбрасываются (сервер так же); маркер списка, оказавшийся внутри тега
+    // («<b>- пункт</b>»), переносим перед тегами: сайт ищет его в начале строки.
+    // Выравнивание блока (кроме левого края — он вид по умолчанию) — обёрткой al-… всей строки
     const hoist = (line) => {
-      const m = /^((?:<(?!\/)[^>]*>)+)([-•—–] |\d{1,3}[.)] )/.exec(line)
+      const m = /^((?:<(?!\/)[^>]*>)+)([-\u2022\u2014\u2013] |\d{1,3}[.)] )/.exec(line)
       return m ? m[2] + m[1] + line.slice(m[0].length) : line
     }
-    const lines = [...area().childNodes].map((block) => (block.nodeType === Node.TEXT_NODE ? block.textContent.replace(/\u00a0/g, ' ') : serializeInline(block))).join('\n').split('\n').map((l) => hoist(l.trim()).trim())
-      .filter((l) => l && !/^(?:[-•—–]|\d{1,3}[.)])$/.test(l)) // строка из одного маркера — пустой пункт, не текст
-    return lines.join('\n')
+    const out = []
+    for (const block of area().childNodes) {
+      const align = block.nodeType === Node.ELEMENT_NODE ? ALIGN_KINDS.find((k) => block.classList.contains(ALIGN_CLS(k))) : null
+      const text = block.nodeType === Node.TEXT_NODE ? block.textContent.replace(/\u00a0/g, ' ') : serializeInline(block)
+      const ls = text.split('\n').map((l) => hoist(l.trim()).trim())
+        // строка из одних мягких переносов — пустая строка: на сайте она не показывается;
+        // строка из одного маркера — пустой пункт, не текст
+        .filter((l) => l && !/^(?:[-\u2022\u2014\u2013]|\d{1,3}[.)])$/.test(l) && !/^(?:<br\s*\/?>)+$/.test(l))
+      const cls = align && align !== 'left' ? `al-${align}` : null
+      out.push(...(cls ? ls.map((l) => `<span class="${cls}">${l}</span>`) : ls))
+    }
+    return out.join('\n')
   }
 
   useImperativeHandle(ref, () => ({ getValue, load }))
@@ -525,20 +573,24 @@ const RichEditor = forwardRef(function RichEditor({ value = '', rows = 4, placeh
 
   return (
     <div className="rte">
+      {/* инструментальная панель одна и та же во всех полях: отмена/возврат, Ж, К,
+          выравнивание строки, шрифт, цвет текста и сброс оформления */}
       <div className="rte-bar" role="toolbar" aria-label="Оформление текста">
         <HistoryButtons className="rte-btn" canUndo={can.undo} canRedo={can.redo} onStep={step} />
         <span className="rte-sep" />
         <button className={`rte-btn${boldOn ? ' is-on' : ''}`} type="button" title="Жирный (Ctrl+B)" aria-label="Жирный" aria-pressed={boldOn} onMouseDown={(e) => e.preventDefault()} onClick={() => exec('bold')}><b>Ж</b></button>
         <button className={`rte-btn${italicOn ? ' is-on' : ''}`} type="button" title="Курсив (Ctrl+I)" aria-label="Курсив" aria-pressed={italicOn} onMouseDown={(e) => e.preventDefault()} onClick={() => exec('italic')}><i>К</i></button>
-        {lists && <span className="rte-sep" />}
-        {lists && LIST_BUTTONS.map((b) => (
-          <button key={b.kind} className="rte-btn rte-list" type="button" title={b.title} aria-label={b.title} onMouseDown={(e) => e.preventDefault()} onClick={() => applyList(b.kind)}>{b.icon}</button>
+        <span className="rte-sep" />
+        {ALIGN_BUTTONS.map((b) => (
+          <button key={b.kind} className={`rte-btn rte-align${alignOn === b.kind ? ' is-on' : ''}`} type="button" title={b.title} aria-label={b.title} aria-pressed={alignOn === b.kind} onMouseDown={(e) => e.preventDefault()} onClick={() => applyAlign(b.kind)}>
+            <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d={b.d} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></svg>
+          </button>
         ))}
         <span className="rte-sep" />
         <SiteSelect options={RICH_FONTS} value="" ariaLabel="Шрифт" className="ss-mini" onChange={applyFont} />
         <SiteSelect options={RICH_COLORS} value="tc-ink" ariaLabel="Цвет текста" className="ss-mini" onChange={(v) => wrapSpan(v)} />
         <span className="rte-sep" />
-        <button className="rte-btn rte-clear" type="button" title="Убрать оформление: снять жирный и курсив, вернуть основной шрифт и цвет текста (выделенному фрагменту, а без выделения — всему полю)" onMouseDown={(e) => e.preventDefault()} onClick={clearFmt}><span className="rte-clear-x" aria-hidden="true">✕</span> Убрать оформление</button>
+        <button className="rte-btn rte-clear" type="button" title="Убрать оформление: снять жирный и курсив, вернуть основной шрифт и цвет текста и выравнивание по левому краю (выделенному фрагменту, а без выделения — всему полю)" onMouseDown={(e) => e.preventDefault()} onClick={clearFmt}><span className="rte-clear-x" aria-hidden="true">✕</span> Убрать оформление</button>
       </div>
       <div
         ref={areaRef}
@@ -548,7 +600,6 @@ const RichEditor = forwardRef(function RichEditor({ value = '', rows = 4, placeh
         aria-multiline="true"
         aria-label={ariaLabel}
         data-placeholder={placeholder}
-        style={{ minHeight: `${Math.max(2, rows) * 26 + 12}px` }}
         onBlur={rememberSel}
         onKeyUp={(e) => { rememberSel(e); syncBtns() }}
         onMouseUp={rememberSel}

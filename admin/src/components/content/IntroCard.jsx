@@ -114,6 +114,7 @@ export default function IntroCard({ intro, onSaved }) {
     <form className={`card intro-card${collapsed ? ' is-collapsed' : ''}`} onSubmit={save}>
       <div className="cc-head">
         <h2>Приветственный блок</h2>
+        <span className="spacer" />
         <BlockMenu blockKey="intro" label="приветственного блока" onSaved={onSaved} />
         <button
           className="pg-toggle"
@@ -132,17 +133,14 @@ export default function IntroCard({ intro, onSaved }) {
           <h3 className="field-label">Вступление</h3>
           <RichEditor ref={heroRef} value={initialHero} rows={9} fx="intro" placeholder="Каждая строка — абзац." ariaLabel="Вступление под афишей" leadStars onInput={track} />
         </div>
-        <div className="in-grid">
-          <div className="field">
-            <h3 className="field-label">Текст в блоке с подручным</h3>
-            <RichEditor ref={sandRef} fx="sand" value={initialSand} rows={3} placeholder={'ИНФОРМАЦИЯ О РАЗДЕЛАХ'} ariaLabel="Плашка «Материалы сезона»" onInput={track} />
-          </div>
-          <div className="field">
-            <h3 className="field-label">Текст в блоке с переключателем "Развить потенциал"</h3>
-            <RichEditor ref={promoRef} value={initialPromo} rows={3} fx="promo" ariaLabel="Текст рядом с фотографиями" leadStars onInput={track} />
-          </div>
+        <div className="field">
+          <h3 className="field-label">Текст в блоке с подручным</h3>
+          <RichEditor ref={sandRef} fx="sand" value={initialSand} rows={3} placeholder={'ИНФОРМАЦИЯ О РАЗДЕЛАХ'} ariaLabel="Плашка «Материалы сезона»" onInput={track} />
         </div>
-
+        <div className="field">
+          <h3 className="field-label">Текст в блоке с переключателем "Развить потенциал"</h3>
+          <RichEditor ref={promoRef} value={initialPromo} rows={3} fx="promo" ariaLabel="Текст рядом с фотографиями" leadStars onInput={track} />
+        </div>
         <div className="field">
           <h3 className="field-label">Изображения</h3>
           <div className="imgdrop-grid">

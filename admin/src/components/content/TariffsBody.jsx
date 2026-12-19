@@ -178,10 +178,11 @@ export default function TariffsBody({ tariffIntro, tariffs, palette, onSaved }) 
       <form className="card tg-intro" onSubmit={saveIntro}>
         <div className="cc-head">
           <h3>Текст раздела</h3>
+          <span className="spacer" />
           <BlockMenu blockKey="tariff-intro" label="текста раздела «Тарифы»" onSaved={onSaved} />
         </div>
-        <p className="hint muted">Один блок на весь раздел: каждая строка — абзац. Пункты с точками, тире или цифрами — кнопками над полем. Выделите часть строки и примените оформление.</p>
-        <RichEditor ref={textRef} lists fx="tariff" value={initialText} rows={8} placeholder="Каждая строка — абзац. Пункты списка добавляют кнопки над полем." ariaLabel="Текст раздела «Тарифы»" onInput={() => setTick((t) => t + 1)} />
+        <p className="hint muted">Один блок на весь раздел: каждая строка — абзац. Строка с «- », «• » или «1. » в начале — пункт списка (Enter в пункте продолжает список). Выделите часть строки и примените оформление.</p>
+        <RichEditor ref={textRef} lists fx="tariff" value={initialText} rows={8} placeholder="Каждая строка — абзац. Строка с «- » или «1. » — пункт списка." ariaLabel="Текст раздела «Тарифы»" onInput={() => setTick((t) => t + 1)} />
         <div className="field">
           <span className="field-label">Фото раздела — перетащите файл на карточку или выберите его кнопкой; оно сохраняется сразу</span>
           <div className="imgdrop-grid imgdrop-one">
@@ -202,12 +203,11 @@ export default function TariffsBody({ tariffIntro, tariffs, palette, onSaved }) 
         </div>
       </form>
 
-      {/* надпись «Тарифы» перед карточками и кнопка добавления — в едином стиле */}
+      {/* надпись «Тарифы» перед карточками; кнопка добавления — ПОД всеми тарифами */}
       <div className="tg-title">
         <h2>Тарифы</h2>
         <span className="cc-key">карточки на сайте и цены, по которым принимаются заявки</span>
       </div>
-      <AddTariffBar palette={palette} onSaved={onSaved} />
       <div
         className="tg-cards"
         ref={cardsRef}
@@ -237,6 +237,8 @@ export default function TariffsBody({ tariffIntro, tariffs, palette, onSaved }) 
           />
         ))}
       </div>
+      {/* кнопка «+ Добавить новый тариф» — под всеми карточками, в одном стиле с «+ Добавить» и «Добавить раздел» */}
+      <AddTariffBar palette={palette} onSaved={onSaved} />
     </div>
   )
 }

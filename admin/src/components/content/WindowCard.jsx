@@ -9,7 +9,7 @@ import SiteSelect from '../SiteSelect.jsx'
 import RichEditor from '../RichEditor.jsx'
 import ConfirmDialog from '../ConfirmDialog.jsx'
 import BlockMenu from './BlockMenu.jsx'
-import { Grip, trashIcon } from '../icons.jsx'
+import { Grip, chevronIcon, trashIcon } from '../icons.jsx'
 import { startGhostDrag } from './dragGhost.js'
 
 export default function WindowCard({ section, presetPage, pages, palette, sections, pageWindowKeys, applyWindowOrder, onSaved, onCancel, autoFocusTitle, dragStart, dragEnd, dragOver, dropWindow, dropMark }) {
@@ -18,6 +18,8 @@ export default function WindowCard({ section, presetPage, pages, palette, sectio
   const isMicro = section?.key === 'micro'
   const isVideo = section?.key === 'video' // у окна «Видео» текст не используется — ролики правятся в блоке ниже
   const [title, setTitle] = useState(section?.title || '')
+  // свёрнутое окно-подраздел — как свёрнутые видео и разделы; шапка остаётся, тело прячется
+  const [collapsed, setCollapsed] = useState(false)
   const [color, setColor] = useState(palette.some((p) => p.key === section?.color) ? section.color : palette[0].key)
   // раздел, в котором живёт окно. Окно из удалённого раздела не переставляем: сначала раздел нужно восстановить
   const inActive = isAdd || pages.some((x) => x.key === section.page)
@@ -110,7 +112,7 @@ export default function WindowCard({ section, presetPage, pages, palette, sectio
   return (
     <form
       ref={cardRef}
-      className={`card content-card${isAdd ? ' add' : ''}${isDropTarget ? (dropMark.before ? ' drop-before' : ' drop-after') : ''}`}
+      className={`card content-card${isAdd ? ' add' : ''}${collapsed ? ' is-collapsed' : ''}${isDropTarget ? (dropMark.before ? ' drop-before' : ' drop-after') : ''}`}
       data-window-key={section?.key}
       style={isDropTarget && dropMark?.h ? { '--drop-gap': `${dropMark.h}px` } : undefined}
       onSubmit={save}
@@ -141,8 +143,23 @@ export default function WindowCard({ section, presetPage, pages, palette, sectio
         {isAdd
           ? <h2>Новая папка</h2>
           : <h2 className="f-site">{section.title}<span className="cc-key">{`#${section.key}${section.builtin ? ' · зашитое' : ' · добавлено в панели'}`}</span></h2>}
+        <span className="spacer" />
         {!isAdd && <BlockMenu blockKey={`window:${section.key}`} label={`окна «${section.title}»`} onSaved={onSaved} />}
+        {!isAdd && (
+          <button
+            className="pg-toggle"
+            type="button"
+            title={collapsed ? 'Развернуть окно' : 'Свернуть окно'}
+            aria-label={`Свернуть или развернуть окно «${section.title}»`}
+            aria-expanded={!collapsed}
+            onClick={() => setCollapsed((c) => !c)}
+          >
+            <span className={`pg-chevron${collapsed ? ' is-collapsed' : ''}`} aria-hidden="true">{chevronIcon()}</span>
+          </button>
+        )}
       </div>
+      {/* свёрнутое окно прячет тело атрибутом hidden (не размонтировкой): набранный текст не теряется */}
+      <div className="cc-body" hidden={!isAdd && collapsed}>
       <div className="cc-row">
         <label>Название
           <input className="fx-label" name="title" maxLength="120" required value={title} onChange={(e) => setTitle(e.target.value)} placeholder={isAdd ? 'Например: Ответы на частые вопросы' : undefined} autoFocus={autoFocusTitle} />
@@ -160,7 +177,7 @@ export default function WindowCard({ section, presetPage, pages, palette, sectio
         <p className="hint muted">Окно показывает ролики из блока «Видео» под этой карточкой — текст здесь не используется. В карточке окна меняются только название и цвет.</p>
       ) : (
         <div className="field">
-          <h3 className="field-label">{isMicro ? 'Диагностические блоки — задания и карточки' : 'Текст внутри папки'}</h3>
+          <h3 className="field-label">{isMicro ? 'Диагностические блоки — задания и карточки' : 'Текст — каждая строка станет абзацем на сайте'}</h3>
           <RichEditor ref={textRef} lists fx="window" value={initial.text} rows={5} placeholder={isMicro ? 'Название пробы — «1. …», затем строки «Исходное положение: …», «Действие: …», «Отметьте: …».' : 'Каждая строка — отдельный абзац на сайте. Пустая строка пропускается.'} ariaLabel="Текст окна" onInput={isAdd ? undefined : () => setTick((t) => t + 1)} />
         </div>
       )}
@@ -173,9 +190,17 @@ export default function WindowCard({ section, presetPage, pages, palette, sectio
         )}
         {isAdd && onCancel && <button className="btn" type="button" onClick={onCancel}>Отмена</button>}
         {section && !section.builtin && (
-          <button className="btn-icon danger" type="button" title="Удалить окно…" aria-label={`Удалить окно «${section.title}»`} onClick={() => setConfirming(true)}>{trashIcon()}</button>
+          <span className="spacer" />
+        )}
+        {/* удаление — как у видео: кнопка в правом нижнем углу карточки */}
+        {section && !section.builtin && !confirming && (
+          <button className="btn danger btn-delete" type="button" title="Удалить окно…" aria-label={`Удалить окно «${section.title}»`} onClick={() => setConfirming(true)}>
+            {trashIcon()}
+            <span>Удалить</span>
+          </button>
         )}
         {section && section.builtin && <span className="muted cc-builtin">Зашитое на сайте окно: можно править, нельзя удалить</span>}
+      </div>
       </div>
       {confirming && (
         <ConfirmDialog

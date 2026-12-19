@@ -4371,7 +4371,7 @@ ol.rl {
   place-items: center;
   border: 2px solid rgba(110, 110, 110, 0.28);
   border-radius: 12px;
-  background: linear-gradient(-35deg, #fff 0%, #ababab 100%);
+  background: linear-gradient(-35deg, #fff 0%, #d8d8d8 100%);
   box-shadow: 0 5px 12px -8px rgba(38, 70, 65, .45);
   color: var(--ink);
   font: 700 1.1rem/1 var(--font-accent);

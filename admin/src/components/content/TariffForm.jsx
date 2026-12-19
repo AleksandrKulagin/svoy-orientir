@@ -11,12 +11,14 @@ import RichEditor from '../RichEditor.jsx'
 import SiteSelect from '../SiteSelect.jsx'
 import ConfirmDialog from '../ConfirmDialog.jsx'
 import BlockMenu from './BlockMenu.jsx'
-import { eyeIcon, trashIcon, Grip } from '../icons.jsx'
+import { chevronIcon, eyeIcon, trashIcon, Grip } from '../icons.jsx'
 import { startGhostDrag } from './dragGhost.js'
 
 export default function TariffForm({ tariff, palette, onSaved, keyMove, dragStart, dragEnd, dragOver, dropTariff, dropMark }) {
   const toast = useToast()
   const [title, setTitle] = useState(tariff.title)
+  // свёрнутый тариф-подраздел — как свёрнутые видео, окна и разделы; тело прячется, шапка остаётся
+  const [collapsed, setCollapsed] = useState(false)
   const [price, setPrice] = useState(String(tariff.price))
   const [descr, setDescr] = useState(tariff.intro)
   const [badge, setBadge] = useState(tariff.badge || '')
@@ -100,7 +102,7 @@ export default function TariffForm({ tariff, palette, onSaved, keyMove, dragStar
   return (
     <form
       ref={cardRef}
-      className={`card tg-tariff${isHidden ? ' is-hidden' : ''}${isDropTarget ? (dropMark.before ? ' drop-before' : ' drop-after') : ''}`}
+      className={`card tg-tariff${isHidden ? ' is-hidden' : ''}${collapsed ? ' is-collapsed' : ''}${isDropTarget ? (dropMark.before ? ' drop-before' : ' drop-after') : ''}`}
       data-tariff-key={tariff.key}
       style={isDropTarget && dropMark?.h ? { '--drop-gap': `${dropMark.h}px` } : undefined}
       onSubmit={(e) => { e.preventDefault(); save() }}
@@ -139,10 +141,21 @@ export default function TariffForm({ tariff, palette, onSaved, keyMove, dragStar
           >
             {eyeIcon(isHidden)}
           </button>
-          <button className="btn-icon small danger" type="button" title="Удалить тариф…" aria-label={`Удалить тариф «${tariff.title}»`} onClick={() => setConfirming(true)}>{trashIcon()}</button>
           <BlockMenu blockKey={`tariff:${tariff.key}`} label={`тарифа «${tariff.title}»`} onSaved={onSaved} />
+          <button
+            className="pg-toggle"
+            type="button"
+            title={collapsed ? 'Развернуть тариф' : 'Свернуть тариф'}
+            aria-label={`Свернуть или развернуть тариф «${tariff.title}»`}
+            aria-expanded={!collapsed}
+            onClick={() => setCollapsed((c) => !c)}
+          >
+            <span className={`pg-chevron${collapsed ? ' is-collapsed' : ''}`} aria-hidden="true">{chevronIcon()}</span>
+          </button>
         </span>
       </div>
+      {/* свёрнутый тариф прячет тело атрибутом hidden (не размонтировкой): набранный текст не теряется */}
+      <div className="tg-body" hidden={collapsed}>
       <div className="tg-grid">
         <label>Название
           <input className="fx-name" value={title} maxLength="120" required aria-label="Название тарифа" onChange={(e) => setTitle(e.target.value)} />
@@ -169,6 +182,15 @@ export default function TariffForm({ tariff, palette, onSaved, keyMove, dragStar
       <div className="detail-actions">
         <button className="btn primary" type="submit" disabled={busy}>Сохранить тариф</button>
         <button className="btn" type="button" disabled={!dirty} title="Отменить правки: вернуть сохранённые значения" onClick={reset}>Отменить изменения</button>
+        <span className="spacer" />
+        {/* удаление — как у видео: кнопка в правом нижнем углу карточки */}
+        {!confirming && (
+          <button className="btn danger btn-delete" type="button" title="Удалить тариф…" aria-label={`Удалить тариф «${tariff.title}»`} onClick={() => setConfirming(true)}>
+            {trashIcon()}
+            <span>Удалить</span>
+          </button>
+        )}
+      </div>
       </div>
       {confirming && (
         <ConfirmDialog
