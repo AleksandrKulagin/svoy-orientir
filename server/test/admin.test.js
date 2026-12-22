@@ -473,7 +473,7 @@ test('контент: правка из панели сразу видна на 
   const pub = await (await fetch(`${s.url}/api/content`)).json()
   assert.equal(pub.sections.errors.title, 'Новые ошибки')
   assert.equal(pub.sections.errors.color, '#1c6b62')
-  assert.deepEqual(pub.sections.errors.text, ['Первая строка', 'Вторая строка'], 'каждая строка — отдельный абзац')
+  assert.deepEqual(pub.sections.errors.text, ['Первая строка', '', 'Вторая строка'], 'пустая строка (Enter дважды) — видимый на сайте пропуск между абзацами')
   // частичная правка: только цвет
   assert.equal((await call(s, me, 'PUT', '/api/admin/content/errors', { color: 'red' })).status, 200)
   assert.equal((await (await fetch(`${s.url}/api/content`)).json()).sections.errors.title, 'Новые ошибки', 'название не тронуто')

@@ -10,7 +10,8 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import fsp from 'node:fs/promises'
 import path from 'node:path'
-import { MICRO_DIAGNOSTICS_LINES } from '../shared/diagnostics.js'
+import { MICRO_DIAGNOSTICS_LINES, parseDiagnostics } from '../shared/diagnostics.js'
+import { listKind } from '../shared/lists.js'
 
 // Палитра: тёмные цвета сайта, на которых белый текст читается. Ключи хранятся
 // в файле; hex видит сайт. Значками палитры красят окна, разделы и тарифы.
@@ -100,12 +101,17 @@ const TARIFF_KEY_RE = /^[a-z][a-z0-9-]{1,39}$/
 // строки, начинающиеся с «- », — пункты списка. photo — картинка рядом с текстом:
 // null — та, что зашита в сайт; '/api/media/tariffs-photo.webp' — загруженная из панели.
 const DEFAULT_TARIFF_INTRO = {
+  // единый текст раздела: обычные строки — абзацы, строки с «- » — пункты списка, пустая
+  // строка — пропуск между абзацами (панель редактирует всё одним полем; «**жирный**» тоже работает)
   text: [
     'В треке «Свой ориентир» — не просто полезная информация, а поддержка: помощь в повседневных вопросах, готовые решения и уверенность в себе.',
+    '',
     '**Что входит в трек:**',
+    '',
     '- **Практические разборы.** Реальные ситуации: разбираем сложные вопросы и ищем решения, применимые уже сегодня.',
     '- **Поддержка и общение.** Пространство, где можно задать вопрос, поделиться переживаниями и быть понятым без осуждения.',
     '- **Полезные материалы.** Памятки, чек-листы и инструкции, к которым можно вернуться в нужный момент.',
+    '',
     '**«Свой ориентир» — это выбор поддержки, которая нужна Вам сейчас.** Найдите комфортный формат и время для себя.',
   ],
   photo: null,
@@ -120,7 +126,9 @@ const INTRO_MEDIA_NAME = { poster: 'poster', posterWide: 'poster-wide', promo1: 
 const DEFAULT_INTRO = {
   hero: [
     '**Сезонный трек «Свой ориентир»** — это пространство поддержки и заботы для родителей детей с ТМНР.',
+    '',
     'Мы знаем, сколько сил, времени и душевных ресурсов требует ежедневная забота о ребёнке. Когда большая часть ответственности лежит на ваших плечах, бывает непросто найти время для себя, справиться с тревогой и почувствовать поддержку.',
+    '',
     '«Свой ориентир» поможет вам не оставаться один на один с переживаниями, найти понимание, внутреннюю опору и ресурсы, чтобы двигаться дальше.',
   ],
   promo: [
@@ -136,7 +144,7 @@ export const DEFAULT_PRIVACY = {
   lead: 'Проект «Свой ориентир» — сезонный трек для родителей детей с ТМНР',
   sections: [
     { h: '1. Общие положения', p: ['Настоящая Политика описывает, как оператор обрабатывает персональные данные посетителей сайта «Свой ориентир» в соответствии с Федеральным законом от 27.07.2006 № 152-ФЗ «О персональных данных».'] },
-    { h: '2. Какие данные мы получаем', p: ['- имя, которое вы указываете в форме записи;', '- адрес электронной почты для связи с вами;', '- комментарий к заявке, если вы его оставили;', '- выбранный тариф.', 'Мы не собираем данные детей и не запрашиваем больше информации, чем нужно для связи с вами.'] },
+    { h: '2. Какие данные мы получаем', p: ['- имя, которое вы указываете в форме записи;', '- адрес электронной почты для связи с вами;', '- комментарий к заявке, если вы его оставили;', '- выбранный тариф.', '', 'Мы не собираем данные детей и не запрашиваем больше информации, чем нужно для связи с вами.'] },
     { h: '3. Цели обработки', p: ['Данные используются только для того, чтобы связаться с вами по вашей заявке, ответить на вопросы и организовать участие в треке. IP-адреса не хранятся.'] },
     { h: '4. Правовые основания', p: ['Обработка проводится с вашего согласия, которое вы даёте, отправляя форму записи (п. 1 ч. 1 ст. 6 Закона № 152-ФЗ).'] },
     { h: '5. Хранение и защита', p: ['Заявки хранятся в защищённом виде и используются только оператором. Данные не передаются третьим лицам, за исключением случаев, предусмотренных законодательством РФ.'] },
@@ -239,16 +247,54 @@ export function scanStaticVideos(folder) {
     })
 }
 
-// Текст разбивается на абзацы: каждая строка — абзац (в панели так и печатается).
-// Строка из одних <br> — пустая строка: на сайте она показывалась бы пустым абзацем.
+// Текст разбивается на строки: каждая строка — строка текста, как в поле редактора
+// панели. Пустая строка (Enter дважды в поле) — видимый на сайте пропуск между
+// абзацами: пустые строки ВНУТРИ текста сохраняются, по краям — убираются.
+// Строка без текста (пустая, из одних <br> или из одних тегов разметки) — тоже пустая.
+const hasText = (line) => Boolean(line.replace(/<[^<>]*>/g, '').trim())
+const trimEmpty = (lines) => {
+  while (lines.length && !lines[0]) lines.shift()
+  while (lines.length && !lines[lines.length - 1]) lines.pop()
+  return lines
+}
 const toParagraphs = (value, { max = PARA_MAX, count = PARA_COUNT_MAX, allowEmpty = false } = {}) => {
   if (typeof value !== 'string') return null
-  const paras = value.normalize('NFC').replace(/\r\n?/g, '\n').replace(control, '')
-    .split('\n').map((p) => p.trim()).filter((p) => p && !RICH_BR.test(p))
+  const all = value.normalize('NFC').replace(/\r\n?/g, '\n').replace(control, '')
+    .split('\n').map((p) => (hasText(p) ? p.trim() : ''))
+  trimEmpty(all)
+  const paras = all.filter(Boolean)
   if (!paras.length && !allowEmpty) return null
-  if (paras.length > count) return null
+  if (paras.length > count) return null // пустые строки в лимит не входят: текста в них нет
   if (paras.some((p) => p.length > max)) return null
-  return paras
+  return all
+}
+
+// Массив строк из файла (content.json): та же нормализация — пустые строки внутри
+// сохраняются, строки без текста считаются пустыми, по краям пустые убираются.
+const toLinesFromArray = (arr, max) => {
+  if (!Array.isArray(arr)) return null
+  const all = trimEmpty(arr.filter((x) => typeof x === 'string').map((x) => (hasText(x) ? oneLine(x).slice(0, max) : '')))
+  return all
+}
+
+// Старые тексты (до появления пустых строк) набирались по правилу «строка = абзац»,
+// и на сайте между любыми двумя строками был отступ. Чтобы после обновления вид сайта
+// не изменился, вставляем пустые строки туда, где отступы были: между строками, которые
+// не являются соседними пунктами одного списка (пункты одного списка и раньше шли без
+// отступа). Текст, в котором пустые строки уже есть, не трогаем — это новый формат.
+const AL_WRAP_RE = /^<span class="al-(?:left|center|right|justify)">([\s\S]*)<\/span>$/
+const migrateRichLines = (lines) => {
+  if (!Array.isArray(lines) || !lines.length || lines.some((l) => l === '')) return lines
+  const kindOf = (line) => { const m = AL_WRAP_RE.exec(line); return listKind(m ? m[1] : line) } // обёртку выравнивания снимаем: сайт ищет маркер внутри неё
+  const out = []
+  let prevList = null
+  for (const line of lines) {
+    const li = kindOf(line)
+    if (out.length && !(li && prevList && li.kind === prevList.kind)) out.push('')
+    out.push(line)
+    prevList = li
+  }
+  return out
 }
 
 // Список коротких строк (пункты «что входит в трек», пункты тарифа)
@@ -291,6 +337,8 @@ export function createContentStore(dir, { log = (level, msg) => console[level ==
   let privacy = structuredClone(DEFAULT_PRIVACY)
   let videos = scanStaticVideos(staticVideosDir) // старые видео из сборки; панель может загрузить свои
   let updatedAt = 0 // метка последнего сохранения в панели: сайт по ней показывает окно «Сайт был обновлен»
+  let fileRead = false // content.json прочитан без ошибок (не отсутствовал и не был повреждён)
+  let richFmt = 1 // fmt файла: 1 — старые тексты без пустых строк, 2 — пустые строки между абзацами
 
   // адрес картинки из файла: принимаем и полный '/api/media/имя.webp' (так его пишет панель), и голое имя;
   // если самого файла картинки на диске уже нет — null (сайт покажет зашитую)
@@ -374,7 +422,7 @@ export function createContentStore(dir, { log = (level, msg) => console[level ==
       for (const [key, value] of Object.entries(raw)) {
         if (!KEY_RE.test(key) || !value || typeof value !== 'object') continue
         const title = typeof value.title === 'string' ? value.title : ''
-        const text = Array.isArray(value.text) ? value.text.filter((x) => typeof x === 'string' && x) : []
+        const text = toLinesFromArray(value.text, PARA_MAX) || []
         if (!title || !text.length) continue
         let page = typeof value.page === 'string' && knownPages.has(value.page) ? value.page : WINDOW_PAGE[key]
         if (!knownPages.has(page)) page = pages[0]?.key // повреждённый файл: окно не должно потеряться
@@ -425,6 +473,7 @@ export function createContentStore(dir, { log = (level, msg) => console[level ==
       if (data.tariffIntro && typeof data.tariffIntro === 'object' && !Array.isArray(data.tariffIntro)) {
         const t = data.tariffIntro
         const paras = (v, max) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string').map((x) => oneLine(x).slice(0, max)).filter(Boolean) : null)
+        const richParas = (v, max) => toLinesFromArray(v, max) || []
         if (t.listTitle !== undefined || t.list !== undefined || t.outro !== undefined) {
           // старый формат (вступление + заголовок списка + список + заключение отдельными полями):
           // собираем их в единый текст — заголовок становится жирной строкой, пункты — строками с «- »
@@ -436,20 +485,23 @@ export function createContentStore(dir, { log = (level, msg) => console[level ==
           tariffIntro = { text: merged.length ? merged : structuredClone(DEFAULT_TARIFF_INTRO.text), photo: savedMediaUrl(t.photo) }
         } else {
           tariffIntro = {
-            text: paras(t.text, 1000) || tariffIntro.text,
+            text: richParas(t.text, 1000).length ? richParas(t.text, 1000) : tariffIntro.text,
             photo: savedMediaUrl(t.photo),
           }
         }
       }
 
       // ── вступление и политика ──
-      const introParas = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string').map((x) => oneLine(x).slice(0, PARA_MAX)).filter(Boolean) : null)
+      // hero и promo — тексты редактора (пустые строки внутри сохраняются),
+      // sand — короткие строки плашки (каждая строка — строка плашки, без пропусков)
+      const introParas = (v) => toLinesFromArray(v, PARA_MAX)
+      const introPlain = (v) => { const all = Array.isArray(v) ? v.filter((x) => typeof x === 'string').map((x) => oneLine(x).slice(0, PARA_MAX)).filter(Boolean) : null; return all }
       if (data.intro && typeof data.intro === 'object' && !Array.isArray(data.intro)) {
         intro = {
           ...intro,
           hero: introParas(data.intro.hero) || intro.hero,
           promo: introParas(data.intro.promo) || intro.promo,
-          sand: introParas(data.intro.sand) || intro.sand,
+          sand: introPlain(data.intro.sand) || intro.sand,
         }
         for (const field of INTRO_MEDIA) {
           const url = typeof data.intro[field] === 'string' ? data.intro[field] : null
@@ -461,7 +513,7 @@ export function createContentStore(dir, { log = (level, msg) => console[level ==
       if (data.privacy && typeof data.privacy === 'object' && !Array.isArray(data.privacy) && Array.isArray(data.privacy.sections)) {
         const loaded2 = data.privacy.sections
           .filter((s) => s && typeof s === 'object' && !Array.isArray(s))
-          .map((s) => ({ h: typeof s.h === 'string' ? oneLine(s.h).slice(0, TITLE_MAX) : '', p: Array.isArray(s.p) ? s.p.filter((x) => typeof x === 'string').map((x) => oneLine(x).slice(0, PARA_MAX)).filter(Boolean) : [] }))
+          .map((s) => ({ h: typeof s.h === 'string' ? oneLine(s.h).slice(0, TITLE_MAX) : '', p: toLinesFromArray(s.p, PARA_MAX) || [] }))
           .filter((s) => s.h && s.p.length)
           .slice(0, 30)
         if (loaded2.length) privacy = { lead: typeof data.privacy.lead === 'string' ? oneLine(data.privacy.lead).slice(0, 200) : privacy.lead, sections: loaded2 }
@@ -487,6 +539,8 @@ export function createContentStore(dir, { log = (level, msg) => console[level ==
         videos = next
       }
       if (typeof data.updatedAt === 'number' && data.updatedAt > 0) updatedAt = data.updatedAt
+      fileRead = true
+      richFmt = Number(data.fmt) || 1
     } catch (err) {
       // Файл не читается (например, правили вручную и сломали запятую). Работаем со значениями по умолчанию, но первая же
       // правка в панели перезапишет файл — поэтому сначала откладываем копию рядом, чтобы тексты можно было спасти.
@@ -562,7 +616,7 @@ export function createContentStore(dir, { log = (level, msg) => console[level ==
   let pending = Promise.resolve()
   const save = async () => {
     const tmp = `${file}.tmp`
-    await fsp.writeFile(tmp, JSON.stringify({ sections, pages, deletedPages, terms, tariffs, tariffIntro, intro, privacy, videos, updatedAt }, null, 2) + '\n', { mode: 0o600 })
+    await fsp.writeFile(tmp, JSON.stringify({ sections, pages, deletedPages, terms, tariffs, tariffIntro, intro, privacy, videos, updatedAt, fmt: 2 }, null, 2) + '\n', { mode: 0o600 })
     await fsp.rename(tmp, file)
   }
   const scheduleSave = () => {
@@ -573,6 +627,24 @@ export function createContentStore(dir, { log = (level, msg) => console[level ==
   }
   // для тестов: дождаться, когда все запланированные записи дойдут до диска
   const flush = () => Promise.all([pending, historyPending]).catch(() => {})
+
+  // ───────── разовая миграция старых текстов: пустые строки между абзацами ─────────
+  // Старые тексты (fmt 1) набирались по правилу «строка = абзац с отступом». Чтобы вид сайта
+  // после обновления не изменился, вставляем пустые строки туда, где отступы были, и сразу
+  // записываем файл в новом формате (fmt 2). Тексты с пустыми строками и без файла на диске —
+  // не трогаем: в первом случае миграция не нужна, во втором достаточно памяти (файл запишется
+  // первой же правкой из панели).
+  if (richFmt < 2) {
+    // окна с диагностическими пробами (колода карточек) не мигрируем: карточки и так без отступов,
+    // а пустые строки разбор проб игнорирует — они были бы только шумом в поле редактора
+    for (const s of Object.values(sections)) if (!parseDiagnostics(s.text).tasks.length) s.text = migrateRichLines(s.text)
+    tariffIntro.text = migrateRichLines(tariffIntro.text)
+    intro.hero = migrateRichLines(intro.hero)
+    // promo не мигрируем: раньше его строки печатались одним абзацем (без отступов),
+    // и в поле редактора они всегда были строками — новый вид и так совпадает с полем
+    for (const s of privacy.sections) s.p = migrateRichLines(s.p)
+    if (fileRead) scheduleSave().catch(() => {}) // файл перезаписывается в новом формате один раз
+  }
 
   // ───────── наружу: данные для панели и для сайта ─────────
 
@@ -632,7 +704,7 @@ export function createContentStore(dir, { log = (level, msg) => console[level ==
     }
     if (body.text !== undefined || !partial) {
       const paras = toParagraphs(body.text)
-      if (!paras) errors.text = `Текст нужен не пустой: до ${PARA_COUNT_MAX} абзацев по ${PARA_MAX} символов (каждая строка — абзац)`
+      if (!paras) errors.text = `Текст нужен не пустой: до ${PARA_COUNT_MAX} строк по ${PARA_MAX} символов (пустая строка — пропуск между абзацами)`
       else out.text = cleanRichAll(paras)
     }
     if (body.page !== undefined) {
@@ -807,7 +879,7 @@ export function createContentStore(dir, { log = (level, msg) => console[level ==
     if (body.text !== undefined) {
       // единый текст: абзацы и пункты списка «- …» в одном поле
       const paras = toParagraphs(body.text, { max: 1000, count: 40 })
-      if (!paras) errors.text = 'Текст — до 40 строк по 1000 символов (каждая строка — абзац или пункт списка)'
+      if (!paras) errors.text = 'Текст — до 40 строк по 1000 символов (строка с «- » — пункт списка, пустая строка — пропуск между абзацами)'
       else out.text = cleanRichAll(paras)
     }
     if (body.photo !== undefined) {
@@ -835,7 +907,7 @@ export function createContentStore(dir, { log = (level, msg) => console[level ==
     for (const field of ['hero', 'promo']) {
       if (body[field] === undefined) continue
       const paras = toParagraphs(body[field], { max: PARA_MAX, count: 10 })
-      if (!paras) errors[field] = 'Нужен непустой текст: до 10 абзацев по 2000 символов (каждая строка — абзац)'
+      if (!paras) errors[field] = 'Нужен непустой текст: до 10 строк по 2000 символов (пустая строка — пропуск между абзацами)'
       else out[field] = cleanRichAll(paras)
     }
     if (body.sand !== undefined) {

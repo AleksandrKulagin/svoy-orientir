@@ -178,7 +178,7 @@ export default function WindowCard({ section, presetPage, pages, palette, sectio
       ) : (
         <div className="field">
           <h3 className="field-label">{isMicro ? 'Диагностические блоки — задания и карточки' : 'Текст — каждая строка станет абзацем на сайте'}</h3>
-          <RichEditor ref={textRef} lists fx="window" value={initial.text} rows={5} placeholder={isMicro ? 'Название пробы — «1. …», затем строки «Исходное положение: …», «Действие: …», «Отметьте: …».' : 'Каждая строка — отдельный абзац на сайте. Пустая строка пропускается.'} ariaLabel="Текст окна" onInput={isAdd ? undefined : () => setTick((t) => t + 1)} />
+          <RichEditor ref={textRef} lists fx="window" value={initial.text} rows={5} placeholder={isMicro ? 'Название пробы — «1. …», затем строки «Исходное положение: …», «Действие: …», «Отметьте: …».' : 'Строки идут подряд, как в поле. Пустая строка — пропуск между абзацами.'} ariaLabel="Текст окна" onInput={isAdd ? undefined : () => setTick((t) => t + 1)} />
         </div>
       )}
       {isMicro && <p className="hint muted">Строки складываются в колоду карточек: «Подготовьте: …» — инструменты, «1. Название» — новая проба, «Исходное положение: …» — красная карточка, «Действие: …» — зелёная, «Отметьте: …» — что наблюдать. Строки до первой пробы — заголовок. Без строк с пробами текст показывается как обычные абзацы.</p>}

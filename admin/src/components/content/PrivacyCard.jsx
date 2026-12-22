@@ -105,7 +105,7 @@ export default function PrivacyCard({ privacy, onSaved }) {
               fx="privacy"
               value={s.p}
               rows={4}
-              placeholder="Каждая строка — абзац. Строка с «- » или «1. » — пункт списка."
+              placeholder="Строка с «- » или «1. » — пункт списка. Пустая строка — пропуск между абзацами."
               ariaLabel={`Текст пункта ${i + 1}`}
               onInput={() => setTick((t) => t + 1)}
             />

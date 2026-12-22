@@ -160,6 +160,53 @@ test('история: приветственный блок можно верн�
   assert.deepEqual((await publicContent(s)).intro.hero, original)
 })
 
+// ───────── пустые строки между абзацами (Enter дважды в поле редактора) ─────────
+
+test('пустые строки: сохраняются внутри текста, по краям обрезаются; строка из одних тегов — тоже пустая', async (t) => {
+  const s = await open(); t.after(() => s.close())
+  const me = await admin(s)
+  const put = await me.call('PUT', '/api/admin/intro', { hero: '\n\nАбзац первый\nстрока без пропуска\n\nАбзац второй\n<b><br></b>\nАбзац третий\n\n' })
+  assert.equal(put.status, 200, JSON.stringify(put.json))
+  assert.deepEqual((await publicContent(s)).intro.hero, [
+    'Абзац первый',
+    'строка без пропуска',
+    '',
+    'Абзац второй',
+    '',
+    'Абзац третий',
+  ])
+})
+
+test('миграция старых текстов: пустые строки вставляются между абзацами (вид сайта не меняется), между пунктами одного списка — нет', async (t) => {
+  const dir = tmpDir('svoy-fmt1-')
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
+  fs.writeFileSync(path.join(dir, 'content.json'), JSON.stringify({
+    sections: { errors: { title: 'Ошибки', color: 'cactus', page: 'parents', text: ['Первый абзац.', 'Второй абзац.', '- пункт один', '- пункт два', '1. нумерованный', 'Третий абзац.'] } },
+    pages: [{ key: 'parents', title: 'Родителям', color: 'cactus' }],
+    terms: {}, tariffs: {},
+    tariffIntro: { text: ['Абзац', '- пункт'], photo: null },
+    intro: { hero: ['Строка раз', 'Строка два'], promo: ['Промо раз', 'Промо два'], sand: ['Строка плашки'] },
+    privacy: { lead: 'лид', sections: [{ h: '1. Пункт', p: ['Абзац', 'Ещё абзац'] }] },
+    videos: [], updatedAt: 1,
+  }))
+  const store = createContentStore(dir, { log: () => {} })
+  await store.flush()
+  // между абзацами — пропуск, между пунктами одного списка — нет, разнотипные списки разделяются
+  assert.deepEqual(store.publicAll().errors.text, ['Первый абзац.', '', 'Второй абзац.', '', '- пункт один', '- пункт два', '', '1. нумерованный', '', 'Третий абзац.'])
+  assert.deepEqual(store.publicTariffIntro().text, ['Абзац', '', '- пункт'])
+  assert.deepEqual(store.publicIntro().hero, ['Строка раз', '', 'Строка два'])
+  // promo не мигрируется: его строки и раньше печатались одним абзацем, без пропусков
+  assert.deepEqual(store.publicIntro().promo, ['Промо раз', 'Промо два'])
+  assert.deepEqual(store.privacyDoc().sections[0].p, ['Абзац', '', 'Ещё абзац'])
+  // файл перезаписан в новом формате (fmt 2), повторное чтение ничего не добавляет
+  const saved = JSON.parse(fs.readFileSync(path.join(dir, 'content.json'), 'utf8'))
+  assert.equal(saved.fmt, 2)
+  assert.deepEqual(saved.sections.errors.text, store.publicAll().errors.text)
+  const reopened = createContentStore(dir, { log: () => {} })
+  await reopened.flush()
+  assert.deepEqual(reopened.publicAll().errors.text, store.publicAll().errors.text)
+})
+
 test('история: текст и фото раздела «Тарифы» возвращаются к оригиналу', async (t) => {
   const s = await open(); t.after(() => s.close())
   const me = await admin(s)
@@ -274,7 +321,7 @@ test('панель: панель инструментов редактора н�
 
 test('панель: кнопка сброса называется «Убрать оформление» и ставит основной шрифт и цвет', () => {
   const src = readSrc('admin/src/components/RichEditor.jsx')
-  assert.match(src, /✕<\/span> Убрать оформление<\/button>/)
+  assert.match(src, /✕<\/span><span className="rte-clear-t">Убрать оформление<\/span><\/button>/)
   assert.match(src, /\['ff-main', 'tc-ink'\]/, 'сброс явно ставит --font-main (ff-main) и --ink (tc-ink)')
   assert.match(readSrc('src/styles.css'), /\.ff-main \{\s*font-family: var\(--font-main\);/, 'на сайте у ff-main есть стиль')
 })

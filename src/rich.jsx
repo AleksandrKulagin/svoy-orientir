@@ -75,7 +75,9 @@ const alignStyle = (a) => (a ? { textAlign: a } : undefined)
 //   «- » или «• » — точки, «— » или «– » — тире, «1. » или «1) » — цифры (нумерация идёт с числа в первой строке списка).
 // Подряд идущие пункты одного вида собираются в один список, остальные строки — обычные абзацы.
 
-// lines — массив строк; render — как рисовать содержимое строки (renderRich / renderLead)
+// lines — массив строк; render — как рисовать содержимое строки (renderRich / renderLead).
+// Пустая строка ('' — Enter дважды в панели) — видимый пропуск между абзацами (p.rl-gap):
+// как в поле редактора — строки идут подряд без отступов, а пустая строка даёт пустую строку.
 export function renderBlocks(lines, { render = renderRich, keyPrefix = 'b' } = {}) {
   const nodes = []
   let group = null
@@ -92,8 +94,9 @@ export function renderBlocks(lines, { render = renderRich, keyPrefix = 'b' } = {
   }
   lines.forEach((line, i) => {
     const [a, text] = splitAlign(line)
+    if (!text) { flush(); nodes.push(<p key={`${keyPrefix}-g${i}`} className="rl-gap" aria-hidden="true" />); return } // пустая строка — пропуск между абзацами
     const li = listKind(text)
-    if (!li) { flush(); nodes.push(<p key={`${keyPrefix}-p${i}`} style={alignStyle(a)}>{render(text)}</p>); return }
+    if (!li) { flush(); nodes.push(<p key={`${keyPrefix}-p${i}`} className="rl-p" style={alignStyle(a)}>{render(text)}</p>); return }
     if (!group || group.kind !== li.kind) { flush(); group = { kind: li.kind, items: [], start: li.n || 1 } }
     // в пункт уходит текст без маркера и обёртки — а выравнивание (a) едет с ним:
     // у пункта оно тоже применяется (к <li>), как у абзаца к <p>

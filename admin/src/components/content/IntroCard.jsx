@@ -131,7 +131,7 @@ export default function IntroCard({ intro, onSaved }) {
         <p className="hint muted">Это первый экран страницы: вступительный текст и постер. Текст можно редактировать, делать его жирным, курсивом, менять шрифт и цвет.</p>
         <div className="field">
           <h3 className="field-label">Вступление</h3>
-          <RichEditor ref={heroRef} value={initialHero} rows={9} fx="intro" placeholder="Каждая строка — абзац." ariaLabel="Вступление под афишей" leadStars onInput={track} />
+          <RichEditor ref={heroRef} value={initialHero} rows={9} fx="intro" placeholder="Enter — новая строка, пустая строка — пропуск между абзацами." ariaLabel="Вступление под афишей" leadStars onInput={track} />
         </div>
         <div className="field">
           <h3 className="field-label">Текст в блоке с подручным</h3>

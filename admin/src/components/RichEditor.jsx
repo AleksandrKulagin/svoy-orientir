@@ -5,8 +5,9 @@
 // <span class="al-…"> всей строки — ровно тот набор, который сервер разрешает при сохранении.
 // Списки — строки с маркером в начале («- », «1. »): редактор продолжает маркер при вводе (Enter
 // в пункте списка), а сайт собирает строки в списки. Мягкий перенос строки (Shift+Enter) хранится
-// как <br> внутри строки и показывается на сайте тем же переносом — текст переносится между
-// панелью и сайтом без изменений, без лишних строк и абзацев.
+// как <br> внутри строки и показывается на сайте тем же переносом. Пустая строка (Enter дважды) —
+// видимый на сайте пропуск между абзацами: текст переносится между панелью и сайтом без
+// изменений — строка в строку, без лишних отступов и абзацев.
 // Поле — contenteditable под императивным управлением (React в его содержимое не вмешивается):
 // снаружи доступны getValue() и load(text) через ref, значение читается при сохранении формы.
 import { MARKER_RE, listKind } from '../../../shared/lists.js'
@@ -166,6 +167,10 @@ const RichEditor = forwardRef(function RichEditor({ value = '', rows = 4, placeh
   // после обычного клика в поле он бывает «включён» без жирного текста, и кнопка зажигалась зря.
   const [boldOn, setBoldOn] = useState(false)
   const [italicOn, setItalicOn] = useState(false)
+  // шрифт и цвет выделенного текста: списки «Шрифт» и «Цвет» показывают применённое значение
+  // и подсвечиваются, когда оно общее для всего выделения (null — выделение смешанное или его нет)
+  const [fontOn, setFontOn] = useState(null)
+  const [colorOn, setColorOn] = useState(null)
   // выравнивание строк с выделением (или строки с курсором): кнопка горит, когда оно общее;
   // разные выравнивания у выделенных строк — null (не горит ни одна)
   const [alignOn, setAlignOn] = useState(null)
@@ -205,13 +210,53 @@ const RichEditor = forwardRef(function RichEditor({ value = '', rows = 4, placeh
     }
     return any ? [allB, allI] : [false, false]
   }
+
+  // ── шрифт и цвет выделенного текста (для списков «Шрифт» и «Цвет») ──
+  // Эффективный класс оформления (ff-… / tc-…) текста: обёртка-предок с нужным
+  // префиксом, а без неё — основа поля ('' или 'ff-accent' для шрифта, 'tc-ink' для
+  // цвета). Класс, общий для всего выделения, — он и подсвечивается в списке; разный
+  // у разных частей — null (список не подсвечен, как кнопки выравнивания)
+  const spanClassOf = (el, prefix) => {
+    for (let e = el; e && e !== area(); e = e.parentElement) {
+      if (e.tagName === 'SPAN' && String(e.className).trim().startsWith(prefix)) return String(e.className).trim()
+    }
+    return null
+  }
+  const markState = (r, prefix, base) => {
+    if (!r) return null
+    if (r.collapsed) {
+      // каретка: оформление того места, куда встанет текст
+      const sc = r.startContainer
+      const el = sc.nodeType === Node.ELEMENT_NODE ? (sc.childNodes[r.startOffset] || sc) : sc.parentElement
+      return spanClassOf(el, prefix) || base
+    }
+    const walker = document.createTreeWalker(area(), NodeFilter.SHOW_TEXT)
+    let any = false
+    let state = null
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (!r.intersectsNode(n)) continue
+      const s = spanClassOf(n.parentElement, prefix) || base
+      if (!any) { any = true; state = s }
+      else if (state !== s) return null
+    }
+    return any ? state : null
+  }
   const syncBtns = () => {
     const r = currentSel()
-    if (!r) { setBoldOn(false); setItalicOn(false); setAlignOn(null); return } // курсор вне поля — кнопки не выделены
+    if (!r) { // курсор вне поля — кнопки не выделены
+      setBoldOn(false)
+      setItalicOn(false)
+      setAlignOn(null)
+      setFontOn(null)
+      setColorOn(null)
+      return
+    }
     const [b, i] = richState(r)
     setBoldOn(b)
     setItalicOn(i)
     setAlignOn(alignState(r))
+    setFontOn(markState(r, 'ff-', baseIsAccent() ? 'ff-accent' : ''))
+    setColorOn(markState(r, 'tc-', 'tc-ink'))
   }
   useEffect(() => {
     const onSel = () => syncBtns()
@@ -475,8 +520,34 @@ const RichEditor = forwardRef(function RichEditor({ value = '', rows = 4, placeh
     changed()
   }
 
-  // «Акцентный» оборачивает выделение в ff-accent, «Обычный» — снимает шрифт с выделения
-  const applyFont = (v) => { if (v) wrapSpan(v); else unwrapSelection(/^ff-/) }
+  // «Акцентный» оборачивает выделение в ff-accent, «Обычный» — основной шрифт. В «акцентных»
+  // полях (fx-intro и другие) основа поля — акцентный шрифт: простое снятие обёртки вернуло бы
+  // акцентный, а не основной. Поэтому «Обычный» в таких полях оборачивает текст в ff-main явно;
+  // в «основных» полях — просто снимает обёртку (основа и так основной шрифт)
+  const accentBase = useRef(null) // основа поля — акцентный шрифт? вычисляется один раз при первом использовании
+  const baseIsAccent = () => {
+    if (accentBase.current === null) {
+      const a = area()
+      let accent = false
+      if (a) {
+        const probe = document.createElement('span')
+        probe.className = 'ff-accent'
+        a.appendChild(probe)
+        const fa = getComputedStyle(probe).fontFamily
+        probe.className = 'ff-main'
+        const fm = getComputedStyle(probe).fontFamily
+        probe.remove()
+        accent = fa !== fm && getComputedStyle(a).fontFamily === fa
+      }
+      accentBase.current = accent
+    }
+    return accentBase.current
+  }
+  const applyFont = (v) => {
+    if (v) wrapSpan(v)
+    else if (baseIsAccent()) wrapSpan('ff-main')
+    else unwrapSelection(/^ff-/)
+  }
 
   // ── загрузка текста в поле: разрешённые теги → видимое оформление, остальное — текст ──
   const putLine = (line, block) => {
@@ -514,8 +585,9 @@ const RichEditor = forwardRef(function RichEditor({ value = '', rows = 4, placeh
       el.append(block)
     }
     if (!el.children.length) el.append(document.createElement('div'))
-    // строка с <br> в конце, чтобы пустое поле не схлопывалось и Enter работал предсказуемо
-    if (!el.lastChild.childNodes.length) el.lastChild.append(document.createElement('br'))
+    // пустые строки — тоже блоки с заглушкой <br>: иначе строка схлопнется и в поле
+    // не будет видно пропуска между абзацами (Enter дважды)
+    for (const block of el.children) if (!block.childNodes.length) block.append(document.createElement('br'))
     markEmpty()
     // при появлении поля история начинается заново; «Отменить изменения» — обычный шаг, его тоже можно отменить
     const state = { box: copyOf(el), sel: null }
@@ -544,10 +616,12 @@ const RichEditor = forwardRef(function RichEditor({ value = '', rows = 4, placeh
   }
 
   const getValue = () => {
-    // блоки поля → строки; внутри строки <br> — мягкий перенос, он остаётся в строке;
-    // пустые строки отбрасываются (сервер так же); маркер списка, оказавшийся внутри тега
-    // («<b>- пункт</b>»), переносим перед тегами: сайт ищет его в начале строки.
-    // Выравнивание блока (кроме левого края — он вид по умолчанию) — обёрткой al-… всей строки
+    // блоки поля → строки; внутри строки <br> — мягкий перенос, он остаётся в строке.
+    // Строка без текста (пустая или из одних тегов с <br>) — пустая строка: на сайте это
+    // видимый пропуск между абзацами (Enter дважды); по краям текста пустые строки не нужны.
+    // Маркер списка, оказавшийся внутри тега («<b>- пункт</b>»), переносим перед тегами:
+    // сайт ищет его в начале строки. Выравнивание блока (кроме левого края — он вид
+    // по умолчанию) — обёрткой al-… всей строки
     const hoist = (line) => {
       const m = /^((?:<(?!\/)[^>]*>)+)([-\u2022\u2014\u2013] |\d{1,3}[.)] )/.exec(line)
       return m ? m[2] + m[1] + line.slice(m[0].length) : line
@@ -556,13 +630,15 @@ const RichEditor = forwardRef(function RichEditor({ value = '', rows = 4, placeh
     for (const block of area().childNodes) {
       const align = block.nodeType === Node.ELEMENT_NODE ? ALIGN_KINDS.find((k) => block.classList.contains(ALIGN_CLS(k))) : null
       const text = block.nodeType === Node.TEXT_NODE ? block.textContent.replace(/\u00a0/g, ' ') : serializeInline(block)
-      const ls = text.split('\n').map((l) => hoist(l.trim()).trim())
-        // строка из одних мягких переносов — пустая строка: на сайте она не показывается;
-        // строка из одного маркера — пустой пункт, не текст
-        .filter((l) => l && !/^(?:[-\u2022\u2014\u2013]|\d{1,3}[.)])$/.test(l) && !/^(?:<br\s*\/?>)+$/.test(l))
-      const cls = align && align !== 'left' ? `al-${align}` : null
-      out.push(...(cls ? ls.map((l) => `<span class="${cls}">${l}</span>`) : ls))
+      for (const raw of text.split('\n')) {
+        const line = hoist(raw.trim()).trim()
+        if (/^(?:[-\u2022\u2014\u2013]|\d{1,3}[.)])$/.test(line)) continue // маркер без текста — не строка
+        if (!line.replace(/<[^>]*>/g, '').trim()) { out.push(''); continue } // пустая строка — пропуск между абзацами
+        out.push(align && align !== 'left' ? `<span class="al-${align}">${line}</span>` : line)
+      }
     }
+    while (out.length && !out[0]) out.shift()
+    while (out.length && !out[out.length - 1]) out.pop()
     return out.join('\n')
   }
 
@@ -587,10 +663,12 @@ const RichEditor = forwardRef(function RichEditor({ value = '', rows = 4, placeh
           </button>
         ))}
         <span className="rte-sep" />
-        <SiteSelect options={RICH_FONTS} value="" ariaLabel="Шрифт" className="ss-mini" onChange={applyFont} />
-        <SiteSelect options={RICH_COLORS} value="tc-ink" ariaLabel="Цвет текста" className="ss-mini" onChange={(v) => wrapSpan(v)} />
+        {/* «Шрифт» и «Цвет» показывают оформление выделенного текста: применённое значение —
+            на кнопке и подсвечено (active), в открытом списке оно отмечено */}
+        <SiteSelect options={RICH_FONTS} value={fontOn ?? ''} active={fontOn !== null} ariaLabel="Шрифт" className="ss-mini" onChange={applyFont} />
+        <SiteSelect options={RICH_COLORS} value={colorOn ?? 'tc-ink'} active={colorOn !== null} ariaLabel="Цвет текста" className="ss-mini" onChange={(v) => wrapSpan(v)} />
         <span className="rte-sep" />
-        <button className="rte-btn rte-clear" type="button" title="Убрать оформление: снять жирный и курсив, вернуть основной шрифт и цвет текста и выравнивание по левому краю (выделенному фрагменту, а без выделения — всему полю)" onMouseDown={(e) => e.preventDefault()} onClick={clearFmt}><span className="rte-clear-x" aria-hidden="true">✕</span> Убрать оформление</button>
+        <button className="rte-btn rte-clear" type="button" title="Убрать оформление: снять жирный и курсив, вернуть основной шрифт и цвет текста и выравнивание по левому краю (выделенному фрагменту, а без выделения — всему полю)" onMouseDown={(e) => e.preventDefault()} onClick={clearFmt}><span className="rte-clear-x" aria-hidden="true">✕</span><span className="rte-clear-t">Убрать оформление</span></button>
       </div>
       <div
         ref={areaRef}

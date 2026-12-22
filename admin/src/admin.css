@@ -434,6 +434,24 @@ textarea {
   height: 12px;
 }
 
+/* «включено» у мини-списков (шрифт и цвет в редакторе): та же сплошная зелёная заливка,
+   что у кнопок панели — видно, какое оформление применено к выделенному тексту */
+.ss-mini .ss-btn.is-on {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+}
+
+.ss-mini .ss-btn.is-on:hover {
+  background: var(--brand);
+  border-color: var(--brand);
+  filter: brightness(1.12);
+}
+
+.ss-mini .ss-btn.is-on svg {
+  color: #fff;
+}
+
 .rte-area {
   font: inherit;
   color: var(--ink);
@@ -574,6 +592,49 @@ input.fx-pp-h {
 
 .rte-area .tc-tiger {
   color: #1c6b62;
+}
+
+/* ───── Панель редактора на телефоне ─────
+   Кнопки выше — палец, а не курсор; панель инструментов прилипает к верхнему краю
+   экрана: при наборе длинного текста кнопки остаются под рукой, не уезжая за экран.
+   Разделители спрятаны — на перенесённых строках они выглядели бы чужими чёрточками,
+   а у кнопки «Убрать оформление» остаётся только ✕ (подпись — в подсказке). */
+@media (max-width: 720px) {
+  .rte-bar {
+    position: sticky;
+    top: 0;
+    z-index: 6;
+    gap: 4px;
+    padding: 6px;
+  }
+
+  .rte-sep {
+    display: none;
+  }
+
+  .rte-btn {
+    height: 40px;
+    min-width: 40px;
+    padding: 0 12px;
+    font-size: 15px;
+  }
+
+  .rte-clear {
+    padding: 0 13px;
+  }
+
+  .rte-clear-t {
+    display: none;
+  }
+
+  .ss-mini .ss-btn {
+    height: 40px;
+    padding: 0 11px;
+  }
+
+  .rte-area {
+    padding: 12px;
+  }
 }
 
 @font-face {

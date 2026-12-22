@@ -181,8 +181,8 @@ export default function TariffsBody({ tariffIntro, tariffs, palette, onSaved }) 
           <span className="spacer" />
           <BlockMenu blockKey="tariff-intro" label="текста раздела «Тарифы»" onSaved={onSaved} />
         </div>
-        <p className="hint muted">Один блок на весь раздел: каждая строка — абзац. Строка с «- », «• » или «1. » в начале — пункт списка (Enter в пункте продолжает список). Выделите часть строки и примените оформление.</p>
-        <RichEditor ref={textRef} lists fx="tariff" value={initialText} rows={8} placeholder="Каждая строка — абзац. Строка с «- » или «1. » — пункт списка." ariaLabel="Текст раздела «Тарифы»" onInput={() => setTick((t) => t + 1)} />
+        <p className="hint muted">Один блок на весь раздел: строка с «- », «• » или «1. » в начале — пункт списка (Enter в пункте продолжает список), пустая строка — пропуск между абзацами. Выделите часть строки и примените оформление.</p>
+        <RichEditor ref={textRef} lists fx="tariff" value={initialText} rows={8} placeholder="Строка с «- » или «1. » — пункт списка. Пустая строка — пропуск между абзацами." ariaLabel="Текст раздела «Тарифы»" onInput={() => setTick((t) => t + 1)} />
         <div className="field">
           <span className="field-label">Фото раздела — перетащите файл на карточку или выберите его кнопкой; оно сохраняется сразу</span>
           <div className="imgdrop-grid imgdrop-one">
